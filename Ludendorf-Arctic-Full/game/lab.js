@@ -1,4 +1,4 @@
-let doorParts=[],pools=[],bulbs=[],mirrorCam,reflector,ground,ghost,environment,glassDoors=[],mist=[],shadows=[]
+let doorParts=[],capsuleDoors=[],pools=[],bulbs=[],mirrorCam,reflector,ground,ghost,environment,glassDoors=[],mist=[],shadows=[]
 function vent(){
 let a=audioCtx,b=a.createBuffer(1,a.sampleRate*1.6,a.sampleRate),v=b.getChannelData(0)
 for(let i=0;i<v.length;i++)v[i]=(Math.random()*2-1)*Math.exp(-i/v.length*4)
@@ -91,14 +91,36 @@ for(let i=0;i<4;i++){let b=near[i],p=pools[i];p.intensity=0
 if(b){p.position.set(b.x,b.y,b.z);p.color.setHex(b.c);p.intensity=b.power*(i===0&&Math.sin(t*2.6)>.972?.27:1)}
 floorMat.uniforms.tints.value[i].copy(p.color).multiplyScalar(p.intensity/18)}
 floorMat.uniforms.clock.value=t;floorMat.uniforms.lightAt.value.copy(beacon.position);cam.getWorldDirection(floorMat.uniforms.focus.value)
-for(let part of doorParts){let a=Math.min(1,Math.max(0,(t-Lab.OPEN)*1.45));part.position.y=part.userData.height+3.18*(a*a*(3-2*a));part.visible=a<1}
+for(const cell of capsuleDoors){
+ const occupant=Object.values(g.players).find(q=>q.slot===cell.slot)
+ const locked=occupant?.state==='held'
+ const label=locked?('SOS  /  '+occupant.num):''
+ if(cell.label!==label){
+  cell.label=label
+  cell.safetyGlass.color.setHex(locked?0xbe1728:0x6797a1)
+  cell.safetyGlass.opacity=locked?.27:.14
+  cell.strip.color.setHex(locked?0xff2518:0x97e3eb)
+  if(locked){
+   const map=cell.screen.material.map,ctx=map.image.getContext('2d')
+   ctx.fillStyle='#460713';ctx.fillRect(0,0,512,128)
+   ctx.fillStyle='#ffdfd2';ctx.fillText(label,256,94,480);map.needsUpdate=true
+  }
+ }
+ const a=locked?0:Math.min(1,Math.max(0,(t-(occupant?.releasedAt??Lab.OPEN))*1.45))
+ for(const part of cell.panes){part.position.y=part.userData.height+3.18*(a*a*(3-2*a));part.visible=a<1}
+ cell.screen.visible=cell.lamp.visible=locked&&occupant.id!==me.id
+ if(cell.screen.visible){
+  cell.screen.quaternion.copy(cam.quaternion)
+  cell.lamp.material.opacity=.42+.22*Math.sin(t*6)
+ }
+}
 for(let i=0;i<mist.length;i++){let s=mist[i];s.position.x=s.userData.ox+.72*Math.sin(.26*t+i);s.material.opacity=.094+.042*Math.sin(i+t*.65)}
 renderer.shadowMap.autoUpdate=true;if(quality&&(Film.scale>.82||Film.frame%2===0)){
 mirrorCam.aspect=cam.aspect;mirrorCam.fov=cam.fov;mirrorCam.near=.1;mirrorCam.far=29;mirrorCam.updateProjectionMatrix()
 mirrorCam.position.set(me.x,-cam.position.y,me.z);mirrorCam.rotation.set(-pitch,yaw,-bob*.2,'YXZ')
 ground.visible=false;hand.visible=false;for(let o of shadows){o.wasVisible=o.visible;o.visible=false}
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(reflector);renderer.render(scene,mirrorCam);renderer.setRenderTarget(null);renderer.shadowMap.autoUpdate=false
-ground.visible=true;hand.visible=t>=Lab.OPEN;for(let o of shadows)o.visible=o.wasVisible
+ground.visible=true;hand.visible=t>=Lab.OPEN&&me.state==='free';for(let o of shadows)o.visible=o.wasVisible
 }}
 
 function shaft(x,z,c){

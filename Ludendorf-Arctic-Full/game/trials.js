@@ -1,16 +1,20 @@
+let rescueLock=null
 const trialTitles=['ذاكرة الإشارات','توصيل الأسلاك','قفل دوّار','فصل العدوى','بصمة العيّنات','ضغط الخزان','فك التشويش','توازن الطاقة','ممر الليزر','تسلسل الجينات']
 function use(){
 if(!started||panel.open||!near||g.t<Lab.OPEN||g.players[id].state!=='free')return
 let i=near.i
+const capsule=i===Lab.JAIL?near:null
+if(capsule&&!Lab.inReach(g.players[id],capsule))return
+rescueLock=capsule
 if(g.done===1&&i!==Lab.JAIL&&g.last===id&&Object.values(g.players).filter(q=>q.connected!==false&&q.state==="free").length>1)return
 if(i===Lab.EXIT){send({type:'use',i});return}
 send({type:"move",x:g.players[id].x,z:g.players[id].z,yaw,running:false});quiz=i
 let mode=i===Lab.JAIL?2:g.order[i],ended=false
-modal(near.title+' · '+trialTitles[mode],'<small id="warning"></small><p id="hint"></p><div id="board"></div><small id="result"></small><button onclick="closeUI()">انسحب</button>','trial')
+modal(capsule?'فك قفل الكبسولة · '+capsule.num:near.title+' · '+trialTitles[mode],'<small id="warning"></small><p id="hint"></p><div id="board"></div><small id="result"></small><button onclick="closeUI()">انسحب</button>','trial')
 const b=$('board'),hint=$('hint'),result=$('result'),live=()=>panel.open&&b.isConnected&&!ended&&quiz===i
 const later=(ms,fn)=>setTimeout(()=>{if(live())fn()},ms)
 function loop(fn){function step(now){if(live()){fn(now);requestAnimationFrame(step)}}requestAnimationFrame(step)}
-function pass(){if(!live())return;ended=true;send({type:'use',i,solved:mode});fx(970,.35,.18);closeUI()}
+function pass(){if(!live())return;ended=true;send({type:'use',i,solved:mode,who:capsule?.who,lock:capsule?.lock});fx(970,.35,.18);closeUI()}
 function fault(){if(!live())return;fx(135,.46,.25);result.textContent='إنذار! خسرت ٦ ثواني والحراس سمعوك';send({type:'fault'});later(2700,()=>result.textContent='')}
 function btn(txt,fn){let el=document.createElement('button');el.textContent=txt;el.onclick=()=>{if(live()){fx(520,.09,.085);fn(el)}};b.append(el);return el}
 let rand=n=>Math.floor(Math.random()*n),shuffle=a=>{for(let k=a.length-1;k;k--){let j=rand(k+1);[a[j],a[k]]=[a[k],a[j]]}return a},range=n=>Array.from({length:n},(_,k)=>k)
@@ -34,7 +38,7 @@ loop(t=>{if(t>deadline){fault();deadline=t+15000;count=0;for(let e of b.children
 }else if(mode===2){
 let hits=0,target=15+rand(70),pos=0,goal=i===Lab.JAIL?2:5
 b.innerHTML='<div class="track"><i></i><span></span></div>';let mark=b.querySelector('i'),needle=b.querySelector('span')
-function draw(){mark.style.left=(target-7)+'%';hint.textContent='ثبّت المؤشر داخل المنطقة الخضراء · '+hits+' / '+goal}draw()
+function draw(){mark.style.left=(target-7)+'%';hint.textContent=(capsule?'لفتح الكبسولة ثبّت المؤشر مرتين في الأخضر · ':'ثبّت المؤشر داخل المنطقة الخضراء · ')+hits+' / '+goal}draw()
 loop(t=>{pos=50+49*Math.sin(t*(.0026+hits*.00038));needle.style.left=pos+'%'})
 btn('تثبيت',()=>{if(Math.abs(pos-target)<=7){if(++hits===goal)return pass()}else{fault();hits=Math.max(0,hits-1)}target=15+rand(70);draw()})
 }else if(mode===3){

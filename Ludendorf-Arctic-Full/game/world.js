@@ -98,13 +98,20 @@ for(let j=0;j<3;j++)tube([[x+j*.03,4.12,26.14],[x+u*.26,3.47,26.2],[x+u*.32,2.92
 for(let j=0;j<7;j++){puddle(32+u*(.68+j*.33),31-j*1.3,.79,1.28,.89,0x460708)}
 let vapour=glow(32+u*4,.46,24,0xddeeff,15,.15,.11);vapour.userData.ox=vapour.position.x;mist.push(vapour)
 }
-for(let z of [36,40])for(let x of [24,28,32,36]){
+for(const {slot,x,z} of Lab.capsules){
+ const safetyGlass=environment.vial.clone()
+ const strip=new T.MeshBasicMaterial({color:0x97e3eb})
+ const screen=label(' ',x,2.33,z,1.65,.38,'#ffd9c7')
+ const lamp=glow(x,2.09,z,0xff190f,3.2,.45,1.23)
+ const cell={slot,x,z,screen,lamp,strip,safetyGlass,panes:[],open:0}
+ capsuleDoors.push(cell);doorParts.push(screen,lamp)
+ screen.visible=lamp.visible=false
 for(let u of [-1,1]){obj(x+u*1.04,1.68,z,.12,3.36,.2,steel);obj(x+u*.975,1.64,z,.023,2.64,.06,'#9cefff')}
 for(let y of [3.16,3.41])obj(x,y,z,2.34,.2,2.34,steel,cyl)
 obj(x,3.28,z,2.3,.04,2.3,'#75ceef',cyl)
-function slide(o){o.userData.height=o.position.y;doorParts.push(o)}
-slide(obj(x,1.61,z,1.91,3.05,1.91,environment.vial,cyl,scene))
-for(let u of [-1,1]){slide(obj(x+.59*u,1.63,z-.74,.072,3.2,.104,black,cube,scene));slide(obj(x+.547*u,1.67,z-.74,.012,2.55,.018,'#97e3eb',cube,scene))}
+function slide(o){o.userData.height=o.position.y;cell.panes.push(o);doorParts.push(o)}
+slide(obj(x,1.61,z,1.91,3.05,1.91,safetyGlass,cyl,scene))
+for(let u of [-1,1]){slide(obj(x+.59*u,1.63,z-.74,.072,3.2,.104,black,cube,scene));slide(obj(x+.547*u,1.67,z-.74,.012,2.55,.018,strip,cube,scene))}
 }
 label('L U D E N D O R F',32,2.94,18.57,5.7,.82,'#b6d2d8')
 for(let u of [-1,1]){obj(32+u*1.04,1.24,18.45,2.05,2.5,.25,steel);obj(32+u*2.16,1.33,18.6,.066,2.66,.07,scarlet);for(let j=0;j<7;j++)obj(32+u*1.08,.47+j*.25,18.62,1.85,.04,.05,black)}
@@ -155,7 +162,7 @@ sign(i===1?'LN2':i===4?'O₂':'PSI',u,2.21,.43,.6,.18)}
 }else if(i===10||i===11){
 for(let u of [-1,1]){box(u*.93,1.4,-.09,1.82,2.8,.34,paint);box(u*1.87,1.4,.13,.06,2.8,.04,i===10?white:scarlet)}
 if(i===11)for(let k=-8;k<=8;k++)box(k*.21,1.37,.29,.06,2.75,.065,black,cyl)
-box(.14,1.36,.43,.44,.68,.14,black);sign(i===11?'RELEASE':'▲',.14,1.39,.53,.38,.21)
+box(.14,1.36,.43,.44,.68,.14,black);sign(i===11?'LOCKED':'▲',.14,1.39,.53,.38,.21)
 }else{
 box(0,.51,.016,4.14,.93,.98,paint);box(0,1.02,.1,4.2,.09,1.18,steel)
 for(let k=-2;k<=2;k++){box(k*.8,.52,.52,.76,.84,.065,steel);box(k*.8,.78,.58,.46,.048,.07,black)}
@@ -188,17 +195,19 @@ addEventListener('resize',resize)
 function draw(g,me,yaw,pitch,bob,dt){
 Visibility.update(me);Visual.update(me,g.t);let carrying=Activity.sync(g,me,dt)
 let t=g.t,alarm=t>=600||g.done>=8?.5+.5*Math.sin(t*5):0
-hand.visible=t>=Lab.OPEN;hand.position.set(.229+bob*.32,-.216+bob*.46+Math.sin(t*2)*.003,-.388);hand.rotation.set(.18,-.23,.02)
+hand.visible=t>=Lab.OPEN&&me.state==='free';hand.position.set(.229+bob*.32,-.216+bob*.46+Math.sin(t*2)*.003,-.388);hand.rotation.set(.18,-.23,.02)
 let aim=Lab.target(g,me,pin);beacon.position.set(aim.x,2.68,aim.z+1.29);beacon.intensity=8+3*Math.sin(t*4)
 let hunter=g.guards.filter(a=>a.recoverUntil<t).sort((a,b)=>Lab.dist(a,me)-Lab.dist(b,me))[0]
 threatLight.intensity=hunter&&Lab.dist(hunter,me)<16?11:0
 if(hunter)threatLight.position.set(hunter.x,2.15,hunter.z)
 cam.position.set(me.x,1.61+bob,me.z);cam.rotation.set(pitch,yaw,bob*.2,'YXZ')
-ambient.color.setRGB(.45+alarm,.72-alarm*.48,.88-alarm*.6);ambient.intensity=(g.done?.88:.65)*(Math.sin(t*3.7)>.94?.52:1);torch.intensity=t<Lab.OPEN?3:ghost?.visible?4:39+2*Math.sin(t*21)
+ambient.color.setRGB(.45+alarm,.72-alarm*.48,.88-alarm*.6);ambient.intensity=(g.done?.88:.65)*(Math.sin(t*3.7)>.94?.52:1);torch.intensity=t<Lab.OPEN||me.state==='held'?3:ghost?.visible?4:39+2*Math.sin(t*21)
 floorMat.uniforms.alert.value=alarm;dust.position.y=.26*Math.sin(t)
 panels.forEach((o,i)=>o.material=Lab.active(g,i)? (o.on??=new T.MeshBasicMaterial({color:0x47fff2})):(o.off??=new T.MeshBasicMaterial({color:g.finished.includes(i)?0x105049:0xff1425})))
 for(let o of Object.values(actors)){o.visible=false;o.shade.visible=false}
-function show(p,k,guard){let o=actors[k]??=makeActor(p,guard);o.visible=Lab.dist(p,me)<36&&Visibility.canSee(p);o.shade.visible=o.visible;o.head.rotation.z=guard?.085*Math.sin(t*2.6):0;o.head.rotation.x=guard?.16+.08*Math.cos(t*4):0;o.position.set(p.x,0,p.z);o.shade.position.set(p.x,.01,p.z);o.rotation.y=guard?p.yaw:p.yaw+Math.PI;if(guard){
+function show(p,k,guard){let o=actors[k]??=makeActor(p,guard);o.visible=Lab.dist(p,me)<36&&Visibility.canSee(p);o.shade.visible=o.visible;o.head.rotation.z=guard?.085*Math.sin(t*2.6):0;o.head.rotation.x=guard?.16+.08*Math.cos(t*4):0;o.position.set(p.x,0,p.z);o.shade.position.set(p.x,.01,p.z);o.rotation.y=guard?p.yaw:p.yaw+Math.PI
+if(p.state==='held'){o.head.rotation.x=.38;o.head.rotation.z=-.09}
+if(guard){
  o.limbs.forEach((l,i)=>l.rotation.x=(p.recoverUntil>t?0:Math.sin(t*(p.chase?12:8)))*[1,-1,-1,1][i]*.44)
  return
 }

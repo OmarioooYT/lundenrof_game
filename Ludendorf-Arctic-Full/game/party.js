@@ -106,7 +106,7 @@ function teamInfo(p){
  if(!ws)return
  $('radio').hidden=false
  let others=Object.values(g.players).filter(q=>q.id!==p.id)
- $('squad').textContent=others.map(q=>q.name+' · '+(!q.connected?'غير متصل':q.state==='out'?'نجا':q.state==='held'?'محتجز':Math.round(Lab.dist(q,p))+' م')).join('   |   ')
+ $('squad').textContent=others.map(q=>q.name+' · '+(!q.connected?'غير متصل':q.state==='out'?'نجا':q.state==='held'?'كبسولة '+q.num:Math.round(Lab.dist(q,p))+' م')).join('   |   ')
  let c=g.call
  if(c&&c.until>g.t&&g.players[c.who]){
  let angle=Math.atan2(c.x-p.x,p.z-c.z)+yaw

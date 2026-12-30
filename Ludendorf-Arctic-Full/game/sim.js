@@ -14,7 +14,7 @@ hall([11,28],[11,33]);hall([20,27],[20,21]);hall([26,27],[26,33],[20,33])
 hall([32,27],[32,22],[27,22],[27,16]);hall([45,28],[39,28],[39,33]);hall([36,22],[36,28],[32,28])
 function room(x,z,w=1,h=1){for(let j=z-h;j<=z+h;j++)for(let k=x-w;k<=x+w;k++)plan[j][k]='.'}
 room(8,8,3,3);room(16,17);room(28,18);room(12,28);room(39,11);room(19,10)
-const sites=[[15,5,'وصّل قواطع المولّد','GENERATOR'],[45,24,'أصلح دورة التبريد','CRYOGENICS'],[4,33,'استخرج المصل','PHARMACY'],[43,4,'افتح أرشيف التجارب','RECORDS'],[3,21,'طهّر حجرة العزل','ISOLATION'],[43,33,'طابق بصمة العيّنة','GENETICS'],[20,5,'اضبط ضغط الخزان','HYDRAULICS'],[45,15,'اسحب تصريح الأمن','SURVEILLANCE'],[8,28,'استردّ بطاقة الطبيب','SURGERY'],[27,33,'افصل نظام الإغلاق','OVERRIDE'],[3,4,'استدعِ مصعد الهروب','LIFT'],[23,17,'افتح زنزانة الاحتجاز','DETENTION']].map(([x,z,title,en],i)=>{
+const sites=[[15,5,'وصّل قواطع المولّد','GENERATOR'],[45,24,'أصلح دورة التبريد','CRYOGENICS'],[4,33,'استخرج المصل','PHARMACY'],[43,4,'افتح أرشيف التجارب','RECORDS'],[3,21,'طهّر حجرة العزل','ISOLATION'],[43,33,'طابق بصمة العيّنة','GENETICS'],[20,5,'اضبط ضغط الخزان','HYDRAULICS'],[45,15,'اسحب تصريح الأمن','SURVEILLANCE'],[8,28,'استردّ بطاقة الطبيب','SURGERY'],[27,33,'افصل نظام الإغلاق','OVERRIDE'],[3,4,'استدعِ مصعد الهروب','LIFT'],[23,17,'غرفة المراقبة','OBSERVATION']].map(([x,z,title,en],i)=>{
 room(x,z);return {x:x*4,z:(z-1)*4-1.25,cx:x*4,cz:z*4,title,en,i}})
 for(let s of sites){let x=s.cx/4,z=s.cz/4;for(let j=-1;j<=1;j++)plan[z-2][x+j]='#'}
 hall([3,6],[3,10]);hall([15,7],[15,10]);hall([20,7],[20,9],[23,9]);hall([35,4],[38,4],[43,4])
@@ -25,7 +25,24 @@ const map=plan.map(row=>row.join(''))
 const requires=[[],[0],[0],[0],[0],[2],[1],[3],[4],[5,6,7,8],[9],[]]
 function active(g,i){return i!==JAIL&&!g.finished.includes(i)&&requires[i].every(n=>g.finished.includes(n))}
 function choices(g){return sites.filter(s=>active(g,s.i))}
-function target(g,p,pin){let a=choices(g);return a.find(s=>s.i===pin)||a.sort((s,b)=>flow(s)[key(p)]-flow(b)[key(p)])[0]||sites[EXIT]}
+// Order is the original spawn order. Slot stays fixed even after host migration.
+const capsules=Array.from({length:8},(_,slot)=>({slot,x:[32,28,36,24][slot%4],z:slot<4?36:40}))
+function prisoners(g){
+ return Object.values(g.players).filter(q=>q.state==='held').map(q=>({
+  ...capsules[q.slot],i:JAIL,pin:JAIL+q.slot,who:q.id,lock:q.lock,num:q.num,
+  title:'تحرير '+q.name+' · '+q.num
+ }))
+}
+function inReach(p,c){return c&&p.state==='free'&&p.id!==c.who&&dist(p,c)<=2.75&&sight(p,c)}
+function canWalk(g,p,x,z){
+ if(!clear(x,z))return false
+ if(x<22||x>38||z<34||z>42)return true
+ // A teammate already inside the radius when a door closes can always move out.
+ return !Object.values(g.players).some(q=>q.state==='held'&&Math.hypot(x-q.x,z-q.z)<Math.min(1.23,dist(p,q)))
+}
+function target(g,p,pin){
+ if(pin>=JAIL){let pod=prisoners(g).find(c=>c.pin===pin);if(pod)return pod}
+ let a=choices(g);return a.find(s=>s.i===pin)||a.sort((s,b)=>flow(s)[key(p)]-flow(b)[key(p)])[0]||sites[EXIT]}
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),tile=n=>Math.round(n/4),wall=(x,z)=>map[tile(z)]?.[tile(x)]!=='.'
 const pods=[[22,21],[26,21],[38,21],[42,21],[24,29],[40,29]];function clear(x,z,r=.33){return !(x>19&&x<45&&z>18&&z<32&&pods.some(([i,j])=>(x-i)**2+(z-j)**2<(1.13+r)**2))&& ![r,-r].some(a=>[r,-r].some(b=>wall(x+a,z+b)))&&!sites.some(s=>Math.abs(x-s.x)<5.78+r&&Math.abs(z-s.z)<.72+r)}
@@ -46,18 +63,25 @@ let order=[1,7,4,0,3,9,5,8,2,6]
 for(let [a,b] of [[0,1],[2,5],[3,7],[4,8]])if(Math.random()<.5)[order[a],order[b]]=[order[b],order[a]]
 return {t:0,run:false,players:{},guards:[],finished:[],done:0,order,last:'',host:'',noise:0}}
 function join(g,id,a){let slot=0;while(Object.values(g.players).some(p=>p.slot===slot))slot++
-g.players[id]={id,slot,x:[32,28,36,24][slot%4],z:slot<4?36:40,yaw:0,name:String(a.name||'Subject').slice(0,12),num:String(a.num).replace(/\D/g,'').slice(0,3),hair:+a.hair||0,face:+a.face||0,color:+a.color||0,state:'free',safe:0,hits:0};if(!g.host)g.host=id}
+g.players[id]={id,...capsules[slot],yaw:0,lock:0,name:String(a.name||'Subject').slice(0,12),num:String(a.num).replace(/\D/g,'').slice(0,3),hair:+a.hair||0,face:+a.face||0,color:+a.color||0,state:'free',safe:0,hits:0};if(!g.host)g.host=id}
 function act(g,id,a){
 let p=g.players[id];if(!p||g.end)return
 if(a.type==='start'&&id===g.host&&!g.run){g.run=true;Dynamics.setup(g,Lab);return}
 if(!g.run)return
-if(g.t<OPEN||p.state!=='free')return
+if(g.t>=900||g.t<OPEN||p.state!=='free')return
 if(a.type==="grab"){Dynamics.grab(g,p,a);return}
-if(a.type==='move'&&[a.x,a.z,a.yaw].every(Number.isFinite)&&dist(p,a)<2.2&&clear(a.x,a.z))Object.assign(p,{x:a.x,z:a.z,yaw:a.yaw,pitch:Number.isFinite(a.pitch)?a.pitch:0,running:!!a.running})
+if(a.type==='move'&&[a.x,a.z,a.yaw].every(Number.isFinite)&&dist(p,a)<2.2&&canWalk(g,p,a.x,a.z))Object.assign(p,{x:a.x,z:a.z,yaw:a.yaw,pitch:Number.isFinite(a.pitch)?a.pitch:0,running:!!a.running})
 if(a.type==='fault'&&g.noise<g.t){g.noise=g.t+7;g.t+=6;for(let h of g.guards)if(dist(p,h)<55){h.memory={x:p.x,z:p.z};h.until=g.t+18}}
 if(a.type!=='use')return
+if(a.i===JAIL){
+ const c=prisoners(g).find(q=>q.who===a.who&&q.lock===a.lock)
+ if(a.solved!==2||!inReach(p,c))return
+ const saved=g.players[c.who]
+ Object.assign(saved,{state:'free',safe:g.t+12,releasedAt:g.t,rescuedBy:p.id,running:false})
+ if(g.call?.who===saved.id&&g.call.kind===2)delete g.call
+ return
+}
 let s=sites[a.i];if(!s||dist(p,s)>3.6||!sight(p,s))return
-if(s.i===JAIL){for(let f of Object.values(g.players))if(f.state==='held'){f.state='free';f.safe=g.t+12;f.x=s.cx;f.z=s.cz}return}
 if(!active(g,s.i))return
 if(s.i===EXIT){p.state='out';return}
 if(g.done===1&&Object.values(g.players).filter(q=>q.connected!==false&&q.state==="free").length>1&&g.last===id)return
@@ -80,7 +104,10 @@ if(p){a.memory={x:p.x,z:p.z};a.until=g.t+(danger?6:4)}
 a.chase=!!p
 if(p&&dist(a,p)<1.05&&sight(a,p)){
 if(ps.length===1&&p.hits<2){p.hits++;g.t+=25;p.safe=g.t+12}
-else{p.state='held';p.x=92;p.z=68}
+else{
+ Object.assign(p,capsules[p.slot],{state:'held',running:false,yaw:0,pitch:0,safe:0,lock:p.lock+1,lockedAt:g.t})
+ g.call={who:p.id,kind:2,x:p.x,z:p.z,until:g.t+9}
+}
 a.until=0;a.chase=false;a.recoverUntil=g.t+18;continue}
 let b=p||(a.until>g.t?a.memory:sites[(a.route*7+1)%11])
 if(dist(a,b)<(b.en?2.75:.65)){a.route++;a.until=0;continue}
@@ -88,7 +115,7 @@ let v=next(a,b);a.yaw=Math.atan2(v.x-a.x,v.z-a.z)
 let l=Math.min(.25,dt*(p?(danger?3.95:3.38):a.until>g.t?3.2:2.15))
 a.x+=Math.sin(a.yaw)*l;a.z+=Math.cos(a.yaw)*l
 }}
-return {pods,OPEN,active,choices,target,next,map,sites,dist,wall,clear,sight,game,join,act,tick,flow,key,W,H,EXIT,JAIL}
+return {capsules,prisoners,inReach,canWalk,pods,OPEN,active,choices,target,next,map,sites,dist,wall,clear,sight,game,join,act,tick,flow,key,W,H,EXIT,JAIL}
 })();if(typeof module!=='undefined')module.exports=Lab
 
 

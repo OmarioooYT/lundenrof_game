@@ -5,7 +5,7 @@ let id='solo',g,ws,code,started=false,keys={},yaw=0,pitch=0,joy=[0,0],audioCtx,n
 function save(){localStorage.ldSettings=JSON.stringify({person,volume,quality,sens,cinematic,showFPS})}
 function modal(title,html,cls=''){document.exitPointerLock?.();resetControls();panel.scrollTop=0;panel.className=cls;panel.innerHTML='<header>L U D E N D O R F</header><h2>'+title+'</h2>'+html;if(!panel.open)panel.showModal()}
 const back='<button onclick="closeUI()">رجوع</button>',leave='<button onclick="home()">القائمة الرئيسية</button>'
-function closeUI(){quiz=-1;panel.close();if(started)lock()}
+function closeUI(){quiz=-1;rescueLock=null;panel.close();if(started)lock()}
 panel.oncancel=e=>{e.preventDefault();if(!ws&&!started&&!g?.end&&g?.players[id]?.state!=='out'||started&&!g.end&&g.players[id].state!=='out')closeUI()}
 function settings(){
 modal('الإعدادات',`<label>الصوت<input type="range" min="0" max="1" step=".05" value="${volume}" oninput="volume=+this.value;level(pa,volume);save()"></label>
@@ -134,25 +134,57 @@ if(g.end||p.state==='out'){
  try{rescueSequence(p,results)}catch(err){console.error(err);$('rescue')?.remove();results()}
  return
 }
-if(quiz>=0&&(Lab.dist(p,Lab.sites[quiz])>3.65||p.state!=='free'||(quiz!==Lab.JAIL&&!Lab.active(g,quiz))||g.t>=900))closeUI()
-if(g.done>0&&g.finished.includes(pin))pin=-1;if(p.hits>lastHits||p.state==='held'&&lastState!=='held'){lastHits=p.hits;fx(82,1.3,.48);$('hud').animate([{background:'#d20000cc'},{background:'transparent'}],1000)}lastState=p.state;let closed=t<Lab.OPEN,walk=0,run=!spent&&(keys.ShiftLeft||keys.ShiftRight||(mobile&&runButton.getAttribute('aria-pressed')==='true'))
-if(!closed&&!opened){opened=true;$('pod').classList.add('open');vent();fx(240,1.4,.32)}
+const cells=Lab.prisoners(g),trapped=p.state==='held'
+if(quiz>=0){
+ const valid=quiz===Lab.JAIL
+  ?cells.some(c=>c.who===rescueLock?.who&&c.lock===rescueLock.lock&&Lab.inReach(p,c))
+  :Lab.dist(p,Lab.sites[quiz])<=3.65&&p.state==='free'&&Lab.active(g,quiz)
+ if(!valid||t>=900)closeUI()
+}
+if(g.finished.includes(pin)||pin>=Lab.JAIL&&!cells.some(c=>c.pin===pin))pin=-1
+if(trapped&&lastState!=='held'){
+ resetControls();yaw=0;pitch=0
+ if(!chart.hidden)toggleMap()
+ $('pod').classList.remove('open');$('pod').classList.add('locked')
+ $('radio').querySelector('button').textContent=mobile?'إنقاذ':'أنقذوني · R'
+}
+if(!trapped&&lastState==='held'){
+ resetControls();energy=100;spent=false
+ $('pod').classList.remove('locked');$('pod').classList.add('open')
+ $('radio').querySelector('button').textContent=mobile?'نداء':'نداء · R'
+ vent();fx(710,.35,.19)
+}
+if(p.hits>lastHits||trapped&&lastState!=='held'){lastHits=p.hits;fx(82,1.3,.48);$('hud').animate([{background:'#d20000cc'},{background:'transparent'}],1000)}
+lastState=p.state
+let closed=t<Lab.OPEN,walk=0,run=!spent&&(keys.ShiftLeft||keys.ShiftRight||(mobile&&runButton.getAttribute('aria-pressed')==='true'))
+if(!closed&&!trapped&&!opened){opened=true;$('pod').classList.add('open');vent();fx(240,1.4,.32)}
 if(!closed&&(!ws||ws.readyState===1)&&p.state==='free'&&!panel.open&&chart.hidden){
 let u=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy[0],v=(keys.KeyS?1:0)-(keys.KeyW?1:0)+joy[1]
-walk=Math.min(1,Math.hypot(u,v));energy=Math.max(0,Math.min(100,energy+dt*(run&&walk?-17:7)));if(energy<=0)spent=true;if(energy>=35)spent=false;let l=dt*(run?5.55:2.85)/Math.max(1,Math.hypot(u,v))
+walk=Math.min(1,Math.hypot(u,v));energy=Math.max(0,Math.min(100,energy+dt*(run&&walk?-17:7)));if(energy<=0)spent=true;if(energy>=35)spent=false;let l=dt*(run?6.43:3.3)/Math.max(1,Math.hypot(u,v))
 let x=p.x+(Math.cos(yaw)*u+Math.sin(yaw)*v)*l,z=p.z+(Math.cos(yaw)*v-Math.sin(yaw)*u)*l
-if(Lab.clear(x,p.z))p.x=x;if(Lab.clear(p.x,z))p.z=z
+if(Lab.canWalk(g,p,x,p.z))p.x=x;if(Lab.canWalk(g,p,p.x,z))p.z=z
 p.running=!!run&&walk>.1
 if(now-lastSent>45){send({type:'move',x:p.x,z:p.z,yaw,pitch,running:p.running});lastSent=now}
-if(walk&&now>step){step=now+(run?270:440);fx(112,.15,.1)}} 
-$('energy').value=energy;let target=Lab.target(g,p,pin),d=Lab.dist(p,target),rescue=Lab.sites[Lab.JAIL],r=Lab.dist(p,rescue)
-near=held.length&&r<3.6&&Lab.sight(p,rescue)?rescue:Lab.choices(g).find(s=>Lab.dist(p,s)<3.6&&Lab.sight(p,s))||null
+if(walk&&now>step){step=now+(run?233:380);fx(112,.15,.1)}}
+$('energy').value=energy;let target=Lab.target(g,p,pin),d=Lab.dist(p,target)
+const byRange=cells.sort((a,b)=>Lab.dist(a,p)-Lab.dist(b,p))
+const selected=cells.find(c=>c.pin===pin)
+const rescue=selected||byRange[0]
+near=trapped?null:Lab.inReach(p,selected)?selected:byRange.find(c=>Lab.inReach(p,c))||Lab.choices(g).find(s=>Lab.dist(p,s)<3.6&&Lab.sight(p,s))||null
 let waypoint=Lab.next(p,target),angle=Math.atan2(waypoint.x-p.x,p.z-waypoint.z)+yaw,arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
 document.getElementById('clock').textContent='23:'+Math.min(59,45+Math.floor(t/60))+'  •  '+p.num;let sec=Math.max(0,Math.ceil(900-t))
 $('time').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')
-$('task').textContent=closed?'فتح الكبسولة خلال '+Math.ceil(Lab.OPEN-t)+' ث':p.state==='held'?'محتجز · انتظر زميلك':target.title+' · '+Math.max(Math.ceil(d),Lab.flow(target)[Lab.key(p)]*4)+' م '+arrow
-$('team').textContent=(g.noise>0&&g.noise>t-5?'إنذار!  • ':t>=600||g.done>=8?'طوارئ • ':t>=38?'دورية نشطة • ':'')+(held.length?'الاحتجاز '+Math.ceil(r)+' م '+'↑↗→↘↓↙←↖'[(Math.round((Math.atan2(Lab.next(p,rescue).x-p.x,p.z-Lab.next(p,rescue).z)+yaw)*4/Math.PI)%8+8)%8]+' · '+held.map(q=>q.name).join('، '):'مهام '+g.done+' / 10 · بطاقات '+g.finished.filter(i=>i===7||i===8).length+' / 2')
-$('prompt').textContent=closed?(t<10?'نداء إلى كل اللي شغالين في المختبر…\nربع ساعة بس وهنبدأ التجارب على الدفعة الجديدة.':mobile?'اسحب للنظر · العصا للحركة':'WASD للحركة · Shift للركض · E للتفاعل'):p.state==='held'?'تم احتجازك':near?(g.done===1&&near.i!==Lab.JAIL&&g.last===id&&ps.filter(q=>q.state==="free").length>1?'خلي زميلك يبدأ أول مهمة بعد المولّد':(mobile?'تفاعل':'[ E ]')+'  '+(near.i===Lab.JAIL?'تحرير زملائك':near.i===Lab.EXIT?'اهرب الآن':near.title)):t<17?(mobile?'حرّك العصا للمشي · اسحب الشاشة للنظر':'اتبع السهم للمولّد · M للخريطة'):g.done===1&&pin<0?(mobile?'اختار مهمة من الخريطة':'اختار مهمة من الخريطة · M'):''
+$('task').textContent=closed?'فتح الكبسولة خلال '+Math.ceil(Lab.OPEN-t)+' ث':trapped?'الكبسولة '+p.num+' · مقفولة':target.title+' · '+Math.max(Math.ceil(d),Lab.flow(target)[Lab.key(p)]*4)+' م '+arrow
+let rescueLine=''
+if(trapped)rescueLine='استنى زميلك يفك القفل'
+else if(rescue){
+ const hop=Lab.next(p,rescue)
+ const pointer='↑↗→↘↓↙←↖'[(Math.round((Math.atan2(hop.x-p.x,p.z-hop.z)+yaw)*4/Math.PI)%8+8)%8]
+ rescueLine='كبسولة '+rescue.num+' · '+Math.ceil(Lab.dist(p,rescue))+' م '+pointer+' · '+held.length+' محتجز'
+}
+$('team').textContent=rescueLine||((g.noise>0&&g.noise>t-5?'إنذار!  • ':t>=600||g.done>=8?'طوارئ • ':t>=38?'دورية نشطة • ':'')+'مهام '+g.done+' / 10 · بطاقات '+g.finished.filter(i=>i===7||i===8).length+' / 2')
+$('prompt').textContent=closed?(t<10?'نداء إلى كل اللي شغالين في المختبر…\nربع ساعة بس وهنبدأ التجارب على الدفعة الجديدة.':mobile?'اسحب للنظر · العصا للحركة':'WASD للحركة · Shift للركض · E للتفاعل'):trapped?(mobile?'اضغط إنقاذ عشان تنادي فريقك':'اضغط R عشان تنادي فريقك'):near?(g.done===1&&near.i!==Lab.JAIL&&g.last===id&&ps.filter(q=>q.state==="free").length>1?'خلي زميلك يبدأ أول مهمة بعد المولّد':(mobile?'تفاعل':'[ E ]')+'  '+(near.i===Lab.JAIL?near.title:near.i===Lab.EXIT?'اهرب الآن':near.title)):t<17?(mobile?'حرّك العصا للمشي · اسحب الشاشة للنظر':'اتبع السهم للمولّد · M للخريطة'):g.done===1&&pin<0?(mobile?'اختار مهمة من الخريطة':'اختار مهمة من الخريطة · M'):''
+if(!trapped&&!near&&rescue&&pin<0&&!(p.safe>t))$('prompt').textContent='حدّد كبسولة صاحبك على الخريطة'
 if(mobile){
  $('touch').hidden=closed||p.state!=='free'||!chart.hidden
  $('use').disabled=!near
@@ -160,7 +192,7 @@ if(mobile){
  if(spent)runButton.setAttribute('aria-pressed','false')
 }
 let guard=g.guards.filter(h=>h.recoverUntil<=t).sort((a,b)=>Lab.dist(a,p)-Lab.dist(b,p))[0],risk=guard?Math.max(0,1-Lab.dist(guard,p)/14):0
-if($('warning')){$('warning').textContent=(risk>.2?'⚠ حارس قريب! ':'الوقت مستمر · ')+$('time').textContent;}if(risk>.22&&!near&&p.state==='free')$('prompt').textContent=guard.chase?'اهرب! لفّ عند أقرب زاوية عشان الحارس يفقدك':'خطوات قريبة…';if(p.safe>t&&p.hits)$('prompt').textContent='خسرت ٢٥ ثانية · محاولات متبقية '+(3-p.hits)+'';level(score,volume*(t<10?.035:.19+t/4500+risk*.52))
+if($('warning')){$('warning').textContent=(risk>.2?'⚠ حارس قريب! ':'الوقت مستمر · ')+$('time').textContent;}if(risk>.22&&!near&&p.state==='free')$('prompt').textContent=guard.chase?'اهرب! لفّ عند أقرب زاوية عشان الحارس يفقدك':'خطوات قريبة…';if(p.releasedAt!=null&&t<p.safe&&!near&&!trapped)$('prompt').textContent='تم تحريرك · حماية '+Math.ceil(p.safe-t)+' ث';if(p.safe>t&&p.hits)$('prompt').textContent='خسرت ٢٥ ثانية · محاولات متبقية '+(3-p.hits)+'';level(score,volume*(t<10?.035:.19+t/4500+risk*.52))
 if(risk&&now>foot){foot=now+(guard.chase?310:535);let pan=Math.sin(Math.atan2(guard.x-p.x,p.z-guard.z)+yaw);fx(155,.16,risk*.37,pan);fx(66,.33,risk*.3,pan)}
 if(risk&&now>beat){beat=now+820-risk*510;fx(94,.28,risk*.34,Math.sin(Math.atan2(guard.x-p.x,p.z-guard.z)+yaw))}
 let mir=t>95&&t%83<2.2;haunt(t,p,yaw,mir)

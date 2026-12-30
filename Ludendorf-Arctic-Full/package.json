@@ -1,0 +1,7 @@
+{
+  "name": "ludendorf-web",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs"
+  }
+}

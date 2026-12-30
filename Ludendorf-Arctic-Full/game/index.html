@@ -1,0 +1,13 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d10"><link rel="icon" href="data:,"><title>LUDENDORF | The Midnight Experiment</title>
+<link rel="stylesheet" href="style.css">
+<body><div id="home"><div id="cover"><button aria-label="العب" onclick="playMenu()"></button><button aria-label="ملفك" onclick="profile()"></button><button aria-label="الإعدادات" onclick="settings()"></button></div></div>
+<small hidden id="network">انقطع الاتصال · بنحاول نرجّعك للجولة…</small><div id="hud" hidden>
+<div id="status"><b id="time"></b> <small id="clock" dir="ltr"></small><div id="task"></div><small id="team"></small></div>
+<button aria-label="الإعدادات" id="pause" onclick="settings()">Ⅱ</button>
+<div id="vitals"><progress id="energy" max="100"></progress></div><button hidden id="grab" onclick="grab()"></button><div id="meter" hidden></div><div hidden id="radio"><small id="squad"></small><small id="signal"></small><button onclick="callTeam()">نداء · R</button><button onclick="callTeam(1)">تحذير</button></div><div id="dot"></div><div id="prompt"></div>
+<div id="mirage"></div><div id="pod"><div>⟁ &nbsp; LUDENDORF &nbsp; / &nbsp; CRYO <span id="number"></span></div></div>
+<div id="touch"><div id="stick" aria-label="عصا الحركة"><i></i></div><button id="use" onclick="use()">تفاعل</button><button id="run" aria-pressed="false">ركض</button></div>
+</div><dialog id="panel"></dialog>
+<audio src="LD_01_PA.wav" id="pa" preload="auto"></audio><audio preload="none" id="score" src="score.wav" loop></audio>
+<script src="three.min.js"></script><script src="cannon.js"></script><script src="physics.js"></script><script src="sim.js"></script><script src="lab.js"></script><script src="world.js"></script><script src="subject.js"></script><script src="trials.js"></script><script src="materials.js"></script><script src="lighting.js"></script><script src="film.js"></script><script src="action.js"></script><script src="rescue.js"></script><script src="app.js"></script><script src="map.js"></script><script src="config.js"></script><script src="party.js"></script></body></html>
+

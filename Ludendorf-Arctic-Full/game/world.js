@@ -26,7 +26,9 @@ for(let j=0;j<5;j++)obj(0,0,-.12+j*.01,.102,.008,.102,steel,cyl,hand).rotation.x
 obj(0,.038,-.04,.014,.006,.02,'#4dffc9',cube,hand)
 obj(.004,-.032,.045,.118,.116,.145,0x1c2a2e,ball,hand)
 for(let j=0;j<4;j++)obj(-.033,-.013,j*.022,.037,.066,.024,0x172528,ball,hand)
-obj(.025,-.09,.098,.142,.18,.161,0x18555d,ball,hand)
+obj(.025,-.09,.098,.142,.18,.161,0x0f4249,ball,hand)
+obj(.018,-.074,.085,.146,.049,.153,0x182f3d,cyl,hand).rotation.x=-.39
+obj(.028,-.107,.107,.146,.013,.156,0xb6d6ca,cyl,hand).rotation.x=-.39
 let grid=new Uint8Array(49*37*4)
 Lab.map.forEach((row,j)=>[...row].forEach((v,i)=>{
 grid[(j*49+i)*4]=v==='#'?255:0
@@ -79,7 +81,7 @@ let a=j*Math.PI/8;obj(x+Math.sin(a)*1.16,3.08,z+Math.cos(a)*1.16,.086,.14,.055,b
 }
 obj(x,1.58,z,1.96,2.59,1.96,glass,cyl)
 if(occupied){
-let body=subject({name:'LD',num:'0'+index,face:index%4,color:0,hair:2})
+let body=subject({name:'LD',num:'0'+index,face:index%4,color:0,hair:2},false,true)
 body.position.set(x,.44,z);body.rotation.y=x<32?.3:-.35;body.head.rotation.x=.49;body.scale.setScalar(1.12);scene.add(freezeSubject(body))
 glow(x,1.65,z+.52,0xff1616,3.6,.39,1.5)
 glow(x,2.91,z+.85,0xff1c0a,3.4,1.15,.38)
@@ -196,7 +198,27 @@ ambient.color.setRGB(.45+alarm,.72-alarm*.48,.88-alarm*.6);ambient.intensity=(g.
 floorMat.uniforms.alert.value=alarm;dust.position.y=.26*Math.sin(t)
 panels.forEach((o,i)=>o.material=Lab.active(g,i)? (o.on??=new T.MeshBasicMaterial({color:0x47fff2})):(o.off??=new T.MeshBasicMaterial({color:g.finished.includes(i)?0x105049:0xff1425})))
 for(let o of Object.values(actors)){o.visible=false;o.shade.visible=false}
-function show(p,k,guard){let o=actors[k]??=makeActor(p,guard);o.visible=Lab.dist(p,me)<36&&Visibility.canSee(p);o.shade.visible=o.visible;o.head.rotation.z=guard?.085*Math.sin(t*2.6):0;o.head.rotation.x=guard?.16+.08*Math.cos(t*4):0;o.position.set(p.x,0,p.z);o.shade.position.set(p.x,.01,p.z);o.rotation.y=guard?p.yaw:p.yaw+Math.PI;o.limbs.forEach((l,i)=>l.rotation.x=(p.recoverUntil>t?0:Math.sin(t*(p.chase?12:8)))*[1,-1,-1,1][i]*.44)}
+function show(p,k,guard){let o=actors[k]??=makeActor(p,guard);o.visible=Lab.dist(p,me)<36&&Visibility.canSee(p);o.shade.visible=o.visible;o.head.rotation.z=guard?.085*Math.sin(t*2.6):0;o.head.rotation.x=guard?.16+.08*Math.cos(t*4):0;o.position.set(p.x,0,p.z);o.shade.position.set(p.x,.01,p.z);o.rotation.y=guard?p.yaw:p.yaw+Math.PI;if(guard){
+ o.limbs.forEach((l,i)=>l.rotation.x=(p.recoverUntil>t?0:Math.sin(t*(p.chase?12:8)))*[1,-1,-1,1][i]*.44)
+ return
+}
+// Use changes in replicated position rather than playing the walk cycle at rest.
+const rig=o.gear
+if(rig.x!==undefined&&Math.hypot(p.x-rig.x,p.z-rig.z)>.003)rig.until=t+.145
+rig.x=p.x;rig.z=p.z
+let moving=p.state==='free'&&t<rig.until
+rig.blend=T.MathUtils.damp(rig.blend||0,moving?1:0,16,dt)
+rig.phase=(rig.phase||0)+dt*(p.running?13:8)*rig.blend
+let pace=rig.blend*(p.running?1.28:1),swing=Math.sin(rig.phase)*pace
+for(let side=0;side<2;side++){
+ let dir=side?-1:1,lift=Math.max(0,-dir*Math.cos(rig.phase))*pace
+ o.limbs[side*2].rotation.x=.35*dir*swing-.29*lift
+ rig.knee[side].rotation.x=.66*lift
+ o.limbs[side*2+1].rotation.x=-.33*dir*swing
+}
+rig.elbow.rotation.x=rig.armBend.rotation.x=-.17-(p.running?.68:.11)*rig.blend
+o.position.y=-.034*swing*swing
+}
 for(let p of Object.values(g.players))if(p.connected!==false&&p.id!==me.id&&p.state!=='out'&&p.state!=='left')show(p,p.id,false)
 g.guards.forEach((p,i)=>show(p,'g'+i,true))
 Activity.apply(me,dt,t,me.running,bob);illuminate(me,t,yaw,pitch,bob);if(carrying)hand.position.y-=.065;Film.render(t,dt)

@@ -121,7 +121,7 @@ mirrorCam.aspect=cam.aspect;mirrorCam.fov=cam.fov;mirrorCam.near=.1;mirrorCam.fa
 mirrorCam.position.set(me.x,-cam.position.y,me.z);mirrorCam.rotation.set(-pitch,yaw,-bob*.2,'YXZ')
 ground.visible=false;hand.visible=false;for(let o of shadows){o.wasVisible=o.visible;o.visible=false}
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(reflector);renderer.render(scene,mirrorCam);renderer.setRenderTarget(null);renderer.shadowMap.autoUpdate=false
-ground.visible=true;hand.visible=t>=Lab.OPEN&&me.state==='free'&&Nightmare.kind!=='rush';for(let o of shadows)o.visible=o.wasVisible
+ground.visible=true;hand.visible=t>=Lab.OPEN&&me.state==='free'&&!Nightmare.close;for(let o of shadows)o.visible=o.wasVisible
 }}
 
 function shaft(x,z,c){

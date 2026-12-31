@@ -207,7 +207,7 @@ cam.position.set(me.x,1.61+bob,me.z);cam.rotation.set(pitch,yaw,bob*.2,'YXZ')
 ambient.color.setRGB(.45+alarm,.72-alarm*.48,.88-alarm*.6);ambient.intensity=(g.done?.88:.65)*(Math.sin(t*3.7)>.94?.52:1);torch.intensity=t<Lab.OPEN||me.state==='held'?3:ghost?.visible?4:39+2*Math.sin(t*21)
 torch.intensity*=1-Nightmare.darkness
 ambient.intensity*=1-Nightmare.darkness
-if(Nightmare.kind==='rush')hand.visible=false
+if(Nightmare.close)hand.visible=false
 floorMat.uniforms.alert.value=alarm;dust.position.y=.26*Math.sin(t)
 panels.forEach((o,i)=>{
  if(g.strain?.damage===i){o.material=o.fault??=new T.MeshBasicMaterial();o.material.color.setHex(Math.sin(t*9)>0?0xff2200:0xffb825)}

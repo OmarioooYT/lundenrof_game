@@ -1,5 +1,5 @@
 const Experiment=(()=>{
- let agent=false,cool=0,trial=null,previous='',messageUntil=0
+ let repaired=[],agent=false,cool=0,trial=null,previous='',messageUntil=0
  const card=document.createElement('aside')
  card.id='assignment';card.hidden=true
  $('hud').append(card)
@@ -49,7 +49,7 @@ const Experiment=(()=>{
  }
  const base=30
  function receive(v){
-  if(v.assignment){agent=v.assignment==='agent';cool=v.cool;return}
+  if(v.assignment){agent=v.assignment==='agent';cool=v.cool;repaired=v.repaired||[];return}
   const data=v.labReply
   if(!trial||!panel.open||!$('geneBoard'))return
   if(data.success){fx(870,.45,.18);closeUI();return}
@@ -61,7 +61,7 @@ const Experiment=(()=>{
   if(!x)return []
   const make=(i,kind,title)=>({...Lab.sites[i],kind,pin:base+i,title})
   const choices=[]
-  if(agent&&x.damage==null&&g.t>=cool)for(const i of g.finished)choices.push(make(i,'jam','تخريب · '+Lab.sites[i].en))
+  if(agent&&x.damage==null&&g.t>=cool)for(const i of repaired)if(g.finished.includes(i))choices.push(make(i,'jam','تخريب · '+Lab.sites[i].en))
   if(x.damage!=null)choices.push(make(x.damage,'repair','إصلاح · '+Lab.sites[x.damage].en))
   if(canPropose())choices.push(make(Lab.JAIL,'freeze','طلب تصويت · المراقبة'))
   return choices
@@ -82,7 +82,7 @@ const Experiment=(()=>{
   if(!x)return ''
   if(x.ballot)return 'تصويت على #'+g.players[x.ballot.target].num+(mobile?' · اضغط تصويت':' · اضغط V')
   if(x.damage!=null)return 'تخريب في '+Lab.sites[x.damage].en+' · المصعد متعطّل'
-  if(agent)return 'أنت الخاين · '+(g.t<cool?'تخريب بعد '+Math.ceil(cool-g.t)+' ث':g.done?'اختار محطة للتخريب من الخريطة':'استنى أول مهمة تخلص')
+  if(agent)return 'أنت الخاين · '+(g.t<cool?'تخريب بعد '+Math.ceil(cool-g.t)+' ث':repaired.length?'اختار محطة للتخريب من الخريطة':'استنى الفريق يشغّل محطة')
   if(x.attacks&&g.t<x.nextVote)return 'تصويت جديد بعد '+Math.ceil(x.nextVote-g.t)+' ث'
   if(x.attacks)return canPropose()?'رشّح المشتبه فيه من غرفة المراقبة':'التصويت محتاج ٣ لاعبين'
   return 'راقبوا بعض · العطل بيظهر بعد التخريب بشوية'
@@ -103,7 +103,7 @@ const Experiment=(()=>{
   if(state!==previous){
    const intro=g.t<Lab.OPEN
    let title=agent?'أنت الخاين':'أنت ناجٍ'
-   let body=agent?'أنت تجربة لودندورف الناجحة. الحراس هيسيبوك، بس خلّي بالك من عيون الفريق. خرّب المحطات وامنع الهروب.':'فيه خاين بينكم. راقب مين بيروح للمحطات، العطل بيظهر بعد التخريب بشوية. اتفقوا قبل التجميد.'
+   let body=agent?'أنت تجربة لودندورف الناجحة. الحراس هيسيبوك، بس خلّي بالك من عيون الفريق. تقدر تخرّب بس المحطات اللي الفريق شغّلها أو صلّحها.':'فيه خاين بينكم. راقب مين بيروح للمحطات، العطل بيظهر بعد التخريب بشوية. اتفقوا قبل التجميد.'
    if(!intro){
     const verdict=x.verdict
     if(x.ballot){

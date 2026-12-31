@@ -158,23 +158,29 @@ cub(root,.122,1.25,.165,.043,.004,.004,0xc1c2ab)
 }
 return root}
 function disposeBody(body){body.traverse(o=>{if(!o.geometry?.userData.sharedKit)o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()})}
-function profile(){
+function profile(required=false){
+const chosen=new Set(required?[]:['face','hair','color'])
 let a={...person},rot=-.27,zoom=false,body
+if(required&&(!conf.person||a.name==='SKR_99')){a.name='';a.num=String(1+Math.floor(Math.random()*999)).padStart(3,'0')}
 modal('','', 'studio')
-panel.innerHTML=`<section><header>L U D E N D O R F</header><h2>إنشاء الشخصية</h2><div class="fields"><input id="name" aria-label="الاسم" maxlength="12"><input id="num" aria-label="الرقم" maxlength="3" inputmode="numeric"></div><label>ملامح الوجه</label><div id="face"></div><label>تسريحة الشعر</label><div id="hair"></div><label>لون الشعر</label><div id="color"></div><button class="red" id="save">حفظ الشخصية</button><button onclick="closeUI()">إلغاء</button></section><aside><div id="viewport"></div><div class="rotate"><button id="turn">↻ دوران</button><button id="zoom">تقريب الوجه</button></div><small>اسحب لتدوير الشخصية</small></aside>`
+panel.innerHTML=`<section><header>L U D E N D O R F</header><h2>إنشاء الشخصية</h2><div class="fields"><input id="name" required placeholder="اكتب اسمك" autocomplete="nickname" dir="auto" aria-label="الاسم" maxlength="12"><input id="num" aria-label="الرقم" maxlength="3" inputmode="numeric"></div><label>ملامح الوجه</label><div id="face"></div><label>تسريحة الشعر</label><div id="hair"></div><label>لون الشعر</label><div id="color"></div><small id="profileHint" role="status"></small><button class="red" id="save" disabled>حفظ الشخصية</button>${required?'':'<button onclick="closeUI()">إلغاء</button>'}</section><aside><div id="viewport"></div><div class="rotate"><button id="turn">↻ دوران</button><button id="zoom">تقريب الوجه</button></div><small>اسحب لتدوير الشخصية</small></aside>`
 let view=$('viewport'),r=new T.WebGLRenderer({alpha:true,antialias:true}),s=new T.Scene(),c=new T.PerspectiveCamera(31,1,.01,20);view.append(r.domElement);r.setPixelRatio(Math.min(2,devicePixelRatio))
 s.add(new T.HemisphereLight(0xddeaff,0x655047,1.1))
 for(let [x,y,z,col,power] of [[3,4,3,0xffe1c5,2.4],[-2,2,-2,0xff3034,4],[1,2,-2,0x7adeff,4],[-3,1,2,0x8acbff,.7]]){let light=new T.DirectionalLight(col,power);light.position.set(x,y,z);s.add(light)}
 $('name').value=a.name;$('num').value=a.num
 function update(){
 if(body){s.remove(body);disposeBody(body)}
-a.name=$('name').value.trim()||'Subject';a.num=$('num').value.replace(/\D/g,'').padStart(3,'0');body=subject(a);s.add(body)}
+a.name=cleanName($('name').value)
+const need=[!a.name&&'الاسم',!chosen.has('face')&&'الوجه',!chosen.has('hair')&&'التسريحة',!chosen.has('color')&&'لون الشعر'].filter(Boolean)
+$('save').disabled=!!need.length
+$('profileHint').textContent=need.length?'مطلوب · '+need.join('، '):'جاهز لدخول المختبر'
+a.num=$('num').value.replace(/\D/g,'').padStart(3,'0');body=subject(a);s.add(body)}
 $('name').oninput=$('num').oninput=update
 for(let [key,names] of Object.entries({face:['نحيف','شارب','عريض','لحية'],hair:['مجعّد','مرفوع','قصير','طويل'],color:['أسود','بني','أشقر','فضي','أحمر']}))names.forEach((name,i)=>{
 let b=document.createElement('button');b.ariaLabel=name;$(key).append(b)
 if(key==='color')b.style.background='#'+colors[i].toString(16).padStart(6,'0');else b.textContent=name
-b.classList.toggle('active',a[key]===i);b.onclick=()=>{a[key]=i;for(let el of $(key).children)el.classList.toggle('active',el===b);update()}})
-$('save').onclick=()=>{person=a;save();closeUI()};$('turn').onclick=()=>rot+=Math.PI
+b.classList.toggle('active',chosen.has(key)&&a[key]===i);b.onclick=()=>{chosen.add(key);a[key]=i;for(let el of $(key).children)el.classList.toggle('active',el===b);update()}})
+$('save').onclick=()=>{if($('save').disabled)return;person=a;profileReady=true;save();closeUI();if(required)enterSite()};$('turn').onclick=()=>rot+=Math.PI
 $('zoom').onclick=()=>{zoom=!zoom;$('zoom').textContent=zoom?'الجسم بالكامل':'تقريب الوجه'}
 view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);view.x=e.clientX}
 view.onpointermove=e=>{if(view.hasPointerCapture(e.pointerId)){rot+=(e.clientX-view.x)*.014;view.x=e.clientX}}

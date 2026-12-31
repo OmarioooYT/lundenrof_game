@@ -281,3 +281,20 @@ body:not(.phone) #hud.nightmare #grab{visibility:hidden}
 @media (orientation:portrait) and (pointer:coarse){
  #turnPhone:not([open]){display:grid;place-items:center;z-index:500}
 }
+
+#profileHint{font-size:.8em;text-align:right;color:#decab5}
+.studio #save:disabled{opacity:.52;cursor:not-allowed}
+.studio section{justify-content:safe center}
+@media (orientation:landscape) and (max-height:600px){
+ #panel.studio section{width:43%;padding:6px 14px;gap:3px}
+ #panel.studio aside{width:57%}
+ #panel.studio section button,#panel.studio input{padding:.4em .15em;min-height:31px;margin:0}
+ #panel.studio section h2{margin:0;font-size:1.18em}
+ #panel.studio section label{margin:0;padding:0}
+ #panel.studio section #color button{max-width:38px}
+}
+
+@media (orientation:landscape) and (max-height:600px){
+ .phone #panel.studio section{justify-content:safe center;gap:clamp(3px,1.7vh,9px)}
+ .phone #panel.studio section button{min-height:clamp(32px,9.5vh,44px)}
+}

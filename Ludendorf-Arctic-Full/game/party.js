@@ -54,6 +54,7 @@ function device(){
  return key}
 function invited(){return new URLSearchParams(location.search).get('room')?.toUpperCase()||''}
 function playMenu(){
+ if(!profileReady)return profile(true)
  modal('تجربة منتصف الليل',`<p>١٥ دقيقة · ١٠ مهام · مصعد واحد</p>
  ${onServer?'<button id="search" class="red" onclick="connect(false,null,true)">بحث عن لاعبين <span>٢ – ٨</span></button>':''}
  <button class="${onServer?'':'red'}" onclick="solo()">ابدأ تجربة فردية</button>
@@ -168,6 +169,7 @@ function updateSearch(wait){
  }
 }
 function connect(join=false,restore=null,search=false){
+ if(!profileReady)return profile(true)
  let c=restore?.code||(join?$('room').value.trim().toUpperCase():'')
  if(join&&!restore&&!/^[A-F0-9]{6}$/.test(c))return $('error').textContent='اكتب رمز الغرفة المكوّن من ٦ خانات'
  if(!restore){prime();if(search)searchPanel();else modal('جارٍ الاتصال…',quitParty)}
@@ -219,7 +221,9 @@ function teamInfo(p){
  if(c.until!==lastSignal){lastSignal=c.until;fx(690,.21,.11,Math.sin(angle))}}
  else $('signal').textContent=''}
 addEventListener('keydown',e=>{if(!e.repeat&&e.code==='KeyR')callTeam(e.shiftKey?1:0)})
-if(onServer){
+function enterSite(){
+ if(!profileReady)return profile(true)
+ if(onServer){
  let stored;try{stored=JSON.parse(sessionStorage.ldSession||'null')}catch{}
  if(stored&&(!invited()||invited()===stored.code)){
  modal('الرجوع للغرفة','<button id="resume" class="red">إعادة الاتصال</button>'+quitParty)
@@ -230,3 +234,6 @@ if(onServer){
 
 
 
+
+}
+enterSite()

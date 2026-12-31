@@ -1,9 +1,16 @@
 const $=id=>document.getElementById(id),panel=$('panel'),pa=$('pa'),score=$('score'),mobile=matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints>0 && matchMedia('(any-pointer:coarse)').matches)
-let conf=JSON.parse(localStorage.ldSettings||'{}'),quality=conf.quality??!mobile,volume=conf.volume??.8,sens=conf.sens??1,person=conf.person||{name:'SKR_99',num:'099',face:1,hair:1,color:4}
+function cleanName(value){
+ const n=String(value??'').replace(/[\x00-\x1f\x7f<>\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,12)
+ return /[\p{L}\p{N}]/u.test(n)?n:''
+}
+let conf
+try{conf=JSON.parse(localStorage.ldSettings||'{}')||{}}catch{conf={}}
+let quality=conf.quality??!mobile,volume=conf.volume??.8,sens=conf.sens??1,person=conf.person||{name:'SKR_99',num:'099',face:1,hair:1,color:4}
+let profileReady=conf.profileReady===true&&!!cleanName(person.name)&&['face','hair','color'].every((k,i)=>Number.isInteger(person[k])&&person[k]>=0&&person[k]<(i===2?5:4))
 let cinematic=conf.cinematic??(!mobile&&!matchMedia('(prefers-reduced-motion: reduce)').matches),showFPS=conf.showFPS??false
 let id='solo',g,ws,code,started=false,keys={},yaw=0,pitch=0,joy=[0,0],audioCtx,near,local,quiz=-1,prev=0
 let scares=conf.scares??!matchMedia('(prefers-reduced-motion: reduce)').matches
-function save(){localStorage.ldSettings=JSON.stringify({person,volume,quality,sens,cinematic,showFPS,scares})}
+function save(){try{localStorage.ldSettings=JSON.stringify({person,profileReady,volume,quality,sens,cinematic,showFPS,scares})}catch{}}
 function modal(title,html,cls=''){
  document.exitPointerLock?.();resetControls();panel.scrollTop=0;panel.className=cls
  panel.innerHTML='<header>L U D E N D O R F</header><h2>'+title+'</h2>'+html
@@ -14,7 +21,7 @@ function modal(title,html,cls=''){
  }
 }
 const back='<button onclick="closeUI()">رجوع</button>',leave='<button onclick="home()">القائمة الرئيسية</button>'
-function closeUI(){quiz=-1;rescueLock=null;Experiment.cancel();panel.close();if(started)lock()}
+function closeUI(){if(!profileReady)return;quiz=-1;rescueLock=null;Experiment.cancel();panel.close();if(started)lock()}
 panel.oncancel=e=>{e.preventDefault();if(!ws&&!started&&!g?.end&&g?.players[id]?.state!=='out'||started&&!g.end&&g.players[id].state!=='out')closeUI()}
 function settings(){
 modal('الإعدادات',`<label>الصوت<input type="range" min="0" max="1" step=".05" value="${volume}" oninput="volume=+this.value;level(pa,volume);save()"></label>
@@ -45,12 +52,13 @@ function prime(){
   }
  }
  audioCtx.resume()
+ Nightmare.loadAudio()
  for(const a of [pa,score]){
   level(a,0)
   a.play().then(()=>{if(!started){a.pause();a.currentTime=0}}).catch(()=>{})
  }
 }
-function solo(){prime();g=Lab.game();Lab.join(g,id,person);send({type:'start'});begin()}
+function solo(){if(!profileReady)return profile(true);prime();g=Lab.game();Lab.join(g,id,person);send({type:'start'});begin()}
 function lock(){if(!mobile&&renderer&&!document.pointerLockElement)renderer.domElement.requestPointerLock?.()?.catch(()=>{})}
 function begin(){
 $('meter').hidden=!showFPS;prev=performance.now();started=true;panel.close();$('home').hidden=true;$('hud').hidden=false;$('number').textContent=g.players[id].num

@@ -1,7 +1,7 @@
 const Dynamics=typeof module==='undefined'?Rigid:require('./physics')
 const Lab=(()=>{
 const W=49,H=37,EXIT=10,JAIL=11,OPEN=10
-const WALK=7,SPRINT=14
+const WALK=7,SPRINT=10
 const plan=Array.from({length:H},()=>Array(W).fill('#'))
 function hall(...points){for(let j=1;j<points.length;j++){let [x,z]=points[j-1],[u,v]=points[j];for(;;){plan[z][x]='.';if(x===u&&z===v)break;if(x!==u)x+=Math.sign(u-x);else z+=Math.sign(v-z)}}}
 hall([3,4],[3,10],[15,10],[15,4],[26,4],[26,11],[35,11],[35,4],[45,4],[45,16],[40,16],[40,23],[45,23],[45,33],[32,33],[32,27],[20,27],[20,33],[3,33],[3,23],[11,23],[11,16],[3,16],[3,10])

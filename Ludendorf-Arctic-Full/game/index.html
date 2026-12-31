@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080d10"><link rel="icon" href="data:,"><title>LUDENDORF | The Midnight Experiment</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="menu.css">
 <body>
 <dialog id="turnPhone" aria-labelledby="turnTitle" aria-describedby="turnTip">
  <div class="turnContent">
@@ -16,7 +16,23 @@
   <small id="turnMatch" hidden>الجولة الأونلاين مستمرة</small>
  </div>
 </dialog>
-<div id="home"><div id="cover"><button aria-label="العب" onclick="playMenu()"></button><button aria-label="ملفك" onclick="profile()"></button><button aria-label="الإعدادات" onclick="settings()"></button></div></div>
+<div id="home" dir="ltr">
+ <div id="labArt" aria-hidden="true"><i></i></div>
+ <div class="haze" aria-hidden="true"></div>
+ <canvas id="frost" aria-hidden="true"></canvas>
+ <main id="foyer">
+  <h1 aria-label="LUDENDORF"><span aria-hidden="true"></span></h1>
+  <div class="subtitle">THE MIDNIGHT EXPERIMENT</div>
+  <nav dir="rtl" aria-label="القائمة الرئيسية">
+   <button aria-label="العب" onclick="playMenu()"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 2L21 12 5 22Z"/></svg>العب</button>
+   <button aria-label="ملفك" onclick="profile()"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="9" cy="10" r="2.4"/><path d="M5 17q4-6 8 0M15 9h4m-4 4h3"/></svg>ملفك</button>
+   <button aria-label="الإعدادات" onclick="settings()"><svg viewBox="0 0 24 24"><path d="M3 6h9m5 0h4M3 12h3m5 0h10M3 18h11m5 0h2"/><circle cx="14.5" cy="6" r="2.5"/><circle cx="8.5" cy="12" r="2.5"/><circle cx="16.5" cy="18" r="2.5"/></svg>الإعدادات</button>
+  </nav>
+ </main>
+ <div id="badgeHome"><i></i><span></span><bdi></bdi></div>
+ <button id="soundSwitch" aria-label="موسيقى القائمة" dir="rtl"><i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i><span>الموسيقى</span></button>
+</div>
+<audio id="theme" preload="metadata" loop src="midnight.mp3"></audio>
 <small hidden id="network">انقطع الاتصال · بنحاول نرجّعك للجولة…</small><div id="hud" hidden>
 <div id="status"><b id="time"></b> <small id="clock" dir="ltr"></small><div id="task"></div><small id="team"></small></div>
 <button aria-label="الإعدادات" id="pause" onclick="settings()">Ⅱ</button>
@@ -25,7 +41,7 @@
 <div id="touch"><div id="stick" aria-label="عصا الحركة"><i></i></div><button id="use" onclick="use()">تفاعل</button><button id="run" aria-pressed="false">ركض</button></div>
 </div><dialog id="panel"></dialog>
 <audio src="LD_01_PA.wav" id="pa" preload="auto"></audio><audio preload="none" id="score" src="score.wav" loop></audio>
-<script src="three.min.js"></script><script src="cannon.js"></script><script src="physics.js"></script><script src="sim.js"></script><script src="lab.js"></script><script src="world.js"></script><script src="subject.js"></script><script src="trials.js"></script><script src="materials.js"></script><script src="lighting.js"></script><script src="film.js"></script><script src="action.js"></script><script src="rescue.js"></script><script src="frights.js"></script><script src="nightmare.js"></script><script src="app.js"></script><script src="map.js"></script><script src="config.js"></script><script src="experiment.js"></script><script src="party.js"></script></body></html>
+<script src="three.min.js"></script><script src="cannon.js"></script><script src="physics.js"></script><script src="sim.js"></script><script src="lab.js"></script><script src="world.js"></script><script src="subject.js"></script><script src="trials.js"></script><script src="materials.js"></script><script src="lighting.js"></script><script src="film.js"></script><script src="action.js"></script><script src="rescue.js"></script><script src="frights.js"></script><script src="nightmare.js"></script><script src="app.js"></script><script src="map.js"></script><script src="config.js"></script><script src="experiment.js"></script><script src="menu.js"></script><script src="party.js"></script></body></html>
 
 
 

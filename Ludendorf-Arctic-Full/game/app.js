@@ -3,14 +3,31 @@ function cleanName(value){
  const n=String(value??'').replace(/[\x00-\x1f\x7f<>\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,12)
  return /[\p{L}\p{N}]/u.test(n)?n:''
 }
-let conf
-try{conf=JSON.parse(localStorage.ldSettings||'{}')||{}}catch{conf={}}
-let quality=conf.quality??!mobile,volume=conf.volume??.8,sens=conf.sens??1,person=conf.person||{name:'SKR_99',num:'099',face:1,hair:1,color:4}
-let profileReady=conf.profileReady===true&&!!cleanName(person.name)&&['face','hair','color'].every((k,i)=>Number.isInteger(person[k])&&person[k]>=0&&person[k]<(i===2?5:4))
+// Read legacy profiles as well as the standalone character saved by the menu.
+function readLocal(key){
+ for(const store of ['localStorage','sessionStorage']){
+  try{const data=JSON.parse(window[store].getItem(key));if(data&&typeof data==='object')return data}catch{}
+ }
+}
+function remember(key,value){
+ const data=JSON.stringify(value)
+ try{localStorage.setItem(key,data);return}catch{}
+ try{sessionStorage.setItem(key,data)}catch{}
+}
+function validCharacter(p){
+ return p&&typeof p.name==='string'&&!!cleanName(p.name)&&['face','hair','color'].every((k,i)=>Number.isInteger(p[k])&&p[k]>=0&&p[k]<(i===2?5:4))
+}
+const conf=readLocal('ldSettings')||{},savedPerson=readLocal('ldCharacter')
+const initial={name:'SKR_99',num:'099',face:1,hair:1,color:4}
+const legacy=conf.profileReady===true||conf.profileReady==null&&Object.keys(initial).some(k=>conf.person?.[k]!==initial[k])
+const restored=validCharacter(savedPerson)?savedPerson:legacy&&validCharacter(conf.person)?conf.person:null
+let quality=conf.quality??!mobile,volume=conf.volume??.8,sens=conf.sens??1,person=restored?{...restored,name:cleanName(restored.name),num:String(restored.num??'').replace(/\D/g,'').slice(0,3).padStart(3,'0')}:initial
+let profileReady=!!restored,menuMusic=conf.menuMusic!==false
+if(profileReady&&!validCharacter(savedPerson))remember('ldCharacter',person)
 let cinematic=conf.cinematic??(!mobile&&!matchMedia('(prefers-reduced-motion: reduce)').matches),showFPS=conf.showFPS??false
 let id='solo',g,ws,code,started=false,keys={},yaw=0,pitch=0,joy=[0,0],audioCtx,near,local,quiz=-1,prev=0
 let scares=conf.scares??!matchMedia('(prefers-reduced-motion: reduce)').matches
-function save(){try{localStorage.ldSettings=JSON.stringify({person,profileReady,volume,quality,sens,cinematic,showFPS,scares})}catch{}}
+function save(){remember('ldSettings',{person,profileReady,volume,quality,sens,cinematic,showFPS,scares,menuMusic})}
 function modal(title,html,cls=''){
  document.exitPointerLock?.();resetControls();panel.scrollTop=0;panel.className=cls
  panel.innerHTML='<header>L U D E N D O R F</header><h2>'+title+'</h2>'+html
@@ -24,7 +41,7 @@ const back='<button onclick="closeUI()">رجوع</button>',leave='<button onclic
 function closeUI(){if(!profileReady)return;quiz=-1;rescueLock=null;Experiment.cancel();panel.close();if(started)lock()}
 panel.oncancel=e=>{e.preventDefault();if(!ws&&!started&&!g?.end&&g?.players[id]?.state!=='out'||started&&!g.end&&g.players[id].state!=='out')closeUI()}
 function settings(){
-modal('الإعدادات',`<label>الصوت<input type="range" min="0" max="1" step=".05" value="${volume}" oninput="volume=+this.value;level(pa,volume);save()"></label>
+modal('الإعدادات',`<label>الصوت<input type="range" min="0" max="1" step=".05" value="${volume}" oninput="volume=+this.value;level(pa,volume);Foyer.mix();save()"></label>
 <label>حساسية النظر<input type="range" min=".3" max="3" step=".1" value="${sens}" oninput="sens=+this.value;save()"></label>
 <button onclick="quality=!quality;resize();save();settings()">الرسوم · ${quality?'عالية · انعكاسات وظلال':'اقتصادية'}</button>
 <button onclick="cinematic=!cinematic;save();settings()">حركة سينمائية · ${cinematic?'مفعّلة':'متوقفة'}</button>
@@ -38,11 +55,11 @@ function level(track,value){
  if(node)node.gain.value=value
  else track.volume=value
 }
-function prime(){
+function unlockAudio(){
  if(!audioCtx){
   audioCtx=new (window.AudioContext||window.webkitAudioContext)()
-  if(mobile&&audioCtx.createMediaElementSource){
-   for(const a of [pa,score]){
+  if(audioCtx.createMediaElementSource){
+   for(const a of (mobile?[pa,score,$('theme')]:[$('theme')])){
     const gain=audioCtx.createGain()
     gain.gain.value=0
     a.volume=1
@@ -52,6 +69,9 @@ function prime(){
   }
  }
  audioCtx.resume()
+}
+function prime(){
+ unlockAudio()
  Nightmare.loadAudio()
  for(const a of [pa,score]){
   level(a,0)
@@ -61,6 +81,7 @@ function prime(){
 function solo(){if(!profileReady)return profile(true);prime();g=Lab.game();Lab.join(g,id,person);send({type:'start'});begin()}
 function lock(){if(!mobile&&renderer&&!document.pointerLockElement)renderer.domElement.requestPointerLock?.()?.catch(()=>{})}
 function begin(){
+Foyer.end()
 $('meter').hidden=!showFPS;prev=performance.now();started=true;panel.close();$('home').hidden=true;$('hud').hidden=false;$('number').textContent=g.players[id].num
 level(pa,volume);pa.currentTime=0;pa.play().catch(()=>{$('prompt').textContent='اضغط لتشغيل الصوت'});level(score,.035*volume);score.play().catch(()=>{})
 try{build();Nightmare.init();syncOrientation()}catch(e){console.error(e);modal('تعذّر تشغيل WebGL','<p>فعّل تسريع الرسوم في المتصفح.</p>'+leave);return}

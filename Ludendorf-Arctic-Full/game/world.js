@@ -195,6 +195,7 @@ o.shade=puddle(0,0,2.2,1.7);scene.add(o);return o}
 function resize(){if(!renderer)return;renderer.shadowMap.enabled=quality;renderer.setPixelRatio(Math.min(devicePixelRatio,quality?1.65:1,mobile?Math.sqrt((quality?1200000:480000)/(innerWidth*innerHeight)):Infinity));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=mobile?Math.min(99,Math.max(73,73/Math.sqrt(cam.aspect))):73;cam.updateProjectionMatrix();Film.resize();if(reflector)reflector.setSize(Math.min(960,Math.ceil(innerWidth*.6)),Math.min(640,Math.ceil(innerHeight*.6)));if(floorMat)floorMat.uniforms.hq.value=quality}
 addEventListener('resize',resize)
 function draw(g,me,yaw,pitch,bob,dt){
+NetMotion.frame(performance.now())
 Visibility.update(me);Visual.update(me,g.t);let carrying=Activity.sync(g,me,dt)
 let t=g.t,alarm=t>=600||g.done>=8?.5+.5*Math.sin(t*5):0
 hand.visible=t>=Lab.OPEN&&me.state==='free';hand.position.set(.229+bob*.32,-.216+bob*.46+Math.sin(t*2)*.003,-.388);hand.rotation.set(.18,-.23,.02)
@@ -222,7 +223,11 @@ if(o.badge){
  if(o.badge.visible){o.badge.position.set(p.x,2.1,p.z);o.badge.quaternion.copy(cam.quaternion)}
 }
 if(guard){
- o.limbs.forEach((l,i)=>l.rotation.x=(p.recoverUntil>t?0:Math.sin(t*(p.chase?12:8)))*[1,-1,-1,1][i]*.44)
+ const moving=o.lastX!=null&&Math.hypot(p.x-o.lastX,p.z-o.lastZ)>.001&&p.recoverUntil<=t
+ o.lastX=p.x;o.lastZ=p.z
+ o.stride=T.MathUtils.damp(o.stride||0,moving?1:0,12,dt)
+ o.stepPhase=(o.stepPhase||0)+dt*(p.chase?10:6.5)*o.stride
+ o.limbs.forEach((l,i)=>l.rotation.x=Math.sin(o.stepPhase)*[1,-1,-1,1][i]*.44*o.stride)
  return
 }
 // Use changes in replicated position rather than playing the walk cycle at rest.
@@ -231,7 +236,7 @@ if(rig.x!==undefined&&Math.hypot(p.x-rig.x,p.z-rig.z)>.003)rig.until=t+.145
 rig.x=p.x;rig.z=p.z
 let moving=p.state==='free'&&t<rig.until
 rig.blend=T.MathUtils.damp(rig.blend||0,moving?1:0,16,dt)
-rig.phase=(rig.phase||0)+dt*Math.PI*(p.running?Lab.SPRINT/1.5:Lab.WALK/1.25)*rig.blend
+rig.phase=(rig.phase||0)+dt*Math.PI*(p.running?5.2:3.7)*rig.blend
 let pace=rig.blend*(p.running?1.28:1),swing=Math.sin(rig.phase)*pace
 for(let side=0;side<2;side++){
  let dir=side?-1:1,lift=Math.max(0,-dir*Math.cos(rig.phase))*pace
@@ -242,8 +247,8 @@ for(let side=0;side<2;side++){
 rig.elbow.rotation.x=rig.armBend.rotation.x=-.17-(p.running?.68:.11)*rig.blend
 o.position.y=-.034*swing*swing
 }
-for(let p of Object.values(g.players))if(p.id!==me.id&&(p.frozen||p.connected!==false&&p.state!=='out'&&p.state!=='left'))show(p,p.id,false)
-g.guards.forEach((p,i)=>show(p,'g'+i,true))
+for(let p of Object.values(g.players))if(p.id!==me.id&&(p.frozen||p.connected!==false&&p.state!=='out'&&p.state!=='left'))show(NetMotion.sample(p,p.id,false),p.id,false)
+g.guards.forEach((p,i)=>show(NetMotion.sample(p,i,true),'g'+i,true))
 Activity.apply(me,dt,t,me.running,bob);illuminate(me,t,yaw,pitch,bob);if(carrying)hand.position.y-=.065;Film.render(t,dt)
 }
 

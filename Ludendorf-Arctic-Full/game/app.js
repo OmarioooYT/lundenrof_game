@@ -160,6 +160,7 @@ if(mobile){
 
 
 let lastHits=0,lastState='free',foot=0,lastSent=0,step=0,beat=0,hall=0,opened=false
+let stride=0,bobLevel=0
 function frame(now){
 let dt=(now-prev)/1000;prev=now
 if(turnPhone.open){requestAnimationFrame(frame);return}
@@ -216,11 +217,18 @@ if(!closed&&!trapped&&!opened){opened=true;$('pod').classList.add('open');vent()
 if(!closed&&(!ws||ws.readyState===1)&&p.state==='free'&&!panel.open&&chart.hidden){
 let u=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy[0],v=(keys.KeyS?1:0)-(keys.KeyW?1:0)+joy[1]
 walk=Math.min(1,Math.hypot(u,v));energy=Math.max(0,Math.min(100,energy+dt*(run&&walk?-17:7)));if(energy<=0)spent=true;if(energy>=35)spent=false;let l=dt*(run?Lab.SPRINT:Lab.WALK)/Math.max(1,Math.hypot(u,v))
-let x=p.x+(Math.cos(yaw)*u+Math.sin(yaw)*v)*l,z=p.z+(Math.cos(yaw)*v-Math.sin(yaw)*u)*l
-if(Lab.canWalk(g,p,x,p.z))p.x=x;if(Lab.canWalk(g,p,p.x,z))p.z=z
+const dx=(Math.cos(yaw)*u+Math.sin(yaw)*v)*l,dz=(Math.cos(yaw)*v-Math.sin(yaw)*u)*l
+const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.2)),beforeX=p.x,beforeZ=p.z
+for(let j=0;j<steps;j++){
+ if(Lab.canWalk(g,p,p.x+dx/steps,p.z))p.x+=dx/steps
+ if(Lab.canWalk(g,p,p.x,p.z+dz/steps))p.z+=dz/steps
+}
+if(p.x===beforeX&&p.z===beforeZ)walk=0
 p.running=!!run&&walk>.1
 if(now-lastSent>45){send({type:'move',x:p.x,z:p.z,yaw,pitch,running:p.running});lastSent=now}
-if(walk&&now>step){step=now+1000*(run?1.5/Lab.SPRINT:1.25/Lab.WALK);fx(112,.15,.1)}}
+if(walk&&now>step){step=now+(run?192:270);fx(112,.15,.1)}}
+stride+=dt*(run?19:13)*walk
+bobLevel=T.MathUtils.damp(bobLevel,walk,14,dt)
 $('energy').value=energy;let target=Experiment.goal(p),d=Lab.dist(p,target)
 const byRange=cells.sort((a,b)=>Lab.dist(a,p)-Lab.dist(b,p))
 const selected=cells.find(c=>c.pin===pin)
@@ -255,7 +263,7 @@ let mir=scares&&Nightmare.kind==='watch'&&t>95
 if(mir&&now>hall){hall=now+3000;fx(1430,1.8,.08,Math.sin(t));fx(79,1.3,.28,-.7)}
 $('mirage').style.background='radial-gradient(ellipse,transparent 25%,rgba('+Math.round(160*risk)+',0,0,'+(.78+.21*Nightmare.darkness)+'))'
 renderer.domElement.style.filter=mir?'grayscale(1) contrast(1.42) blur(1.3px)':Nightmare.darkness?'contrast(1.17) saturate(.62)':'none'
-Experiment.status();teamInfo(p);if(!chart.hidden&&now-lastMapFrame>90){drawMap();lastMapFrame=now}draw(g,p,yaw+(mir?Math.sin(t*24)*.035:0),pitch+(closed?-.1+.035*Math.sin(t):0),Math.sin(t*(run?22:14))*walk*(cinematic?.025:0),dt)
+Experiment.status();teamInfo(p);if(!chart.hidden&&now-lastMapFrame>90){drawMap();lastMapFrame=now}draw(g,p,yaw+(mir?Math.sin(t*24)*.035:0),pitch+(closed?-.1+.035*Math.sin(t):0),Math.sin(stride)*bobLevel*(cinematic?.019:0),dt)
 requestAnimationFrame(frame)}
 
 

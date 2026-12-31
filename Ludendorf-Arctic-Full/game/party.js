@@ -1,4 +1,52 @@
 const endpoint=window.LD_SERVER||'',onServer=!!endpoint
+const NetMotion=(()=>{
+ const history=[],sent=new Map()
+ let sequence=0,anchor,offset,renderAt
+ function tag(a){
+  a.seq=++sequence
+  sent.set(a.seq,{x:a.x,z:a.z})
+  if(sent.size>100)sent.delete(sent.keys().next().value)
+ }
+ function receive(state,old,stamp,now,fresh){
+  const me=state.players[id]
+  if(fresh||!state.run){
+   history.length=0;sent.clear();anchor=null;offset=renderAt=undefined
+  }
+  if(!state.run||!me)return
+  const ack=me.moveSeq||0
+  const expected=sent.get(ack)||(anchor?.ack===ack?anchor:null)
+  anchor={ack,x:me.x,z:me.z}
+  if(old?.state==='free'&&me.state==='free'&&old.lock===me.lock&&expected&&Lab.dist(expected,me)<.001){
+   Object.assign(me,{x:old.x,z:old.z,running:old.running})
+  }
+  for(const key of sent.keys()){if(key>ack)break;sent.delete(key)}
+  // A server timestamp is independent of time penalties in the game clock.
+  const time=stamp??now
+  if(history.length&&time-history.at(-1).time>350){history.length=0;offset=renderAt=undefined}
+  const diff=now-time
+  offset=offset==null?diff:offset+(diff-offset)*.06
+  history.push({time,players:state.players,guards:state.guards})
+  if(history.length>10)history.shift()
+ }
+ function frame(now){
+  if(!ws||!history.length)return
+  const time=now-offset-95
+  renderAt=Math.max(renderAt??time,time)
+  while(history.length>2&&history[1].time<=renderAt)history.shift()
+ }
+ function sample(p,key,guard){
+  if(!ws||history.length<2)return p
+  const a=history[0],b=history[1]
+  const first=guard?a.guards[key]:a.players[key],last=guard?b.guards[key]:b.players[key]
+  if(!first||!last||first.state!==p.state||last.state!==p.state||first.lock!==p.lock||
+     last.lock!==p.lock||Lab.dist(first,last)>3||Lab.dist(last,p)>5)return p
+  const blend=Math.max(0,Math.min(1,(renderAt-a.time)/Math.max(1,b.time-a.time)))
+  const heading=first.yaw||0,angle=(last.yaw||0)-heading
+  return {...p,x:first.x+(last.x-first.x)*blend,z:first.z+(last.z-first.z)*blend,
+   yaw:heading+Math.atan2(Math.sin(angle),Math.cos(angle))*blend}
+ }
+ return {tag,receive,frame,sample}
+})()
 let recovery=null,closing=false,retries=0,cloud='pending',friendLink='',lastSignal=0,lastSeen=0
 function device(){
  let key=localStorage.ldIdentity
@@ -147,12 +195,17 @@ function connect(join=false,restore=null,search=false){
  if(v.assignment||v.labReply){Experiment.receive(v);return}
  if(!v.g)return
  let old=g?.players[id];g=v.g;cloud=v.cloud;lastSeen=performance.now()
+ NetMotion.receive(g,old,v.stamp,lastSeen,fresh)
  if(search&&g.run&&pending){recovery=pending;sessionStorage.ldSession=JSON.stringify(recovery);pending=null}
  if(!g.run){if(search)updateSearch(v.wait);else updateLobby()}
  else if(!started&&!closing){begin();if(g.t>10){pa.pause();$('pod').classList.add('open');opened=true}}
- else if(!fresh&&old?.state==='free'&&g.players[id].state==='free'&&Lab.dist(old,g.players[id])<1.6)Object.assign(g.players[id],{x:old.x,z:old.z})
  fresh=false}}
-function send(a){if(ws){if(ws.readyState===1)ws.send(JSON.stringify(a))}else Lab.act(g,id,a)}
+function send(a){
+ if(!ws)return Lab.act(g,id,a)
+ if(ws.readyState!==1)return
+ if(a.type==='move')NetMotion.tag(a)
+ ws.send(JSON.stringify(a))
+}
 function callTeam(kind=0){if(ws&&started&&!g.end&&!panel.open)send({type:'ping',kind})}
 function teamInfo(p){
  if(!ws)return

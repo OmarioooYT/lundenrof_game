@@ -25,7 +25,7 @@ body.addEventListener('collide',e=>{
 if(body.held||g.t<10||Math.abs(e.contact.getImpactVelocityAlongNormal())<2.35||body.nextSound>g.t)return
 body.nextSound=g.t+.46
 let {x,z}=body.position;g.impact={x,z,t:g.t}
-for(let a of g.guards)if(!a.chase&&Math.hypot(a.x-x,a.z-z)<24){a.memory={x,z};a.until=g.t+5.5}
+L.investigate(g,{x,z},24,4)
 })
 bodies.push(body);g.props.push([x,h/2,z,0,0,0,1,type,''])}
 }

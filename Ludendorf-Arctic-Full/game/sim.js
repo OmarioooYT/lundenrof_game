@@ -1,7 +1,7 @@
 const Dynamics=typeof module==='undefined'?Rigid:require('./physics')
 const Lab=(()=>{
 const W=49,H=37,EXIT=10,JAIL=11,OPEN=10
-const WALK=5,SPRINT=7.5
+const WALK=7,SPRINT=14
 const plan=Array.from({length:H},()=>Array(W).fill('#'))
 function hall(...points){for(let j=1;j<points.length;j++){let [x,z]=points[j-1],[u,v]=points[j];for(;;){plan[z][x]='.';if(x===u&&z===v)break;if(x!==u)x+=Math.sign(u-x);else z+=Math.sign(v-z)}}}
 hall([3,4],[3,10],[15,10],[15,4],[26,4],[26,11],[35,11],[35,4],[45,4],[45,16],[40,16],[40,23],[45,23],[45,33],[32,33],[32,27],[20,27],[20,33],[3,33],[3,23],[11,23],[11,16],[3,16],[3,10])
@@ -80,7 +80,7 @@ if(!g.run)return
 if(g.t>=900||g.t<OPEN||p.state!=='free')return
 if(a.type==="grab"){Dynamics.grab(g,p,a);return}
 if(a.type==='move'&&[a.x,a.z,a.yaw].every(Number.isFinite)&&dist(p,a)<2.2&&canWalk(g,p,a.x,a.z))Object.assign(p,{x:a.x,z:a.z,yaw:a.yaw,pitch:Number.isFinite(a.pitch)?a.pitch:0,running:!!a.running})
-if(a.type==='fault'&&g.noise<g.t){g.noise=g.t+7;g.t+=6;for(let h of g.guards)if(dist(p,h)<55){h.memory={x:p.x,z:p.z};h.until=g.t+18}}
+if(a.type==='fault'&&g.noise<g.t){g.noise=g.t+7;g.t+=6;investigate(g,p,40,6)}
 if(a.type!=='use')return
 if(a.i===JAIL){
  const c=prisoners(g).find(q=>q.who===a.who&&q.lock===a.lock)
@@ -97,6 +97,45 @@ if(needsPartner(g,id))return
 if(a.solved!==g.order[s.i])return
 g.finished.push(s.i);g.done++;g.last=id
 }
+// Keep pursuit ownership private and stable as guards cross one another's paths.
+const pursuits=new WeakMap()
+function investigate(g,point,range,duration){
+ let closest
+ for(const h of g.guards){
+  if(h.recoverUntil>g.t)continue
+  if(h.until>g.t&&h.memory&&dist(point,h.memory)<6)return
+  const d=dist(h,point)
+  if(!h.chase&&!pursuits.has(h)&&d<range){closest=h;range=d}
+ }
+ if(closest){closest.memory={x:point.x,z:point.z};closest.until=g.t+duration}
+}
+function assignGuards(g,free,danger){
+ const targets=new Map(),claimed=new Set(),candidates=[]
+ const players=free.filter(p=>p.connected!==false&&p.safe<=g.t)
+ for(const a of g.guards){
+  a.chase=false
+  if(a.recoverUntil>g.t){pursuits.delete(a);continue}
+  const last=pursuits.get(a)
+  for(const p of players){
+   const d=dist(a,p),seen=(d<(danger?20:16)&&sight(a,p))||d<(p.running?12:2)
+   const current=last===p.id
+   if(seen||current&&a.until>g.t)candidates.push({a,p,seen,d,priority:current?0:1})
+  }
+ }
+ candidates.sort((a,b)=>a.priority-b.priority||a.d-b.d)
+ for(const {a,p,seen} of candidates){
+  if(targets.has(a)||claimed.has(p))continue
+  // A tightly grouped team should not draw several running guards into one spot.
+  if([...claimed].some(q=>dist(p,q)<4.5))continue
+  claimed.add(p);targets.set(a,seen?p:null);pursuits.set(a,p.id)
+  if(seen){a.memory={x:p.x,z:p.z};a.until=g.t+(danger?3:2);a.chase=true}
+ }
+ for(const a of g.guards){
+  if(targets.has(a))continue
+  if(pursuits.delete(a)||a.memory&&[...claimed].some(p=>dist(a.memory,p)<6))a.until=0
+ }
+ return targets
+}
 // The server passes the spy separately so the ID never enters a shared snapshot.
 function tick(g,dt,immuneId){
 if(!g.run||g.end)return
@@ -107,25 +146,26 @@ let danger=g.t>=600||g.done>=8
 let count=g.t<38?0:danger?7:g.t>=300?5:3
 while(g.guards.length<count){let i=g.guards.length,s=sites[[0,1,2,4,3,5,7,8,9,10,6][i]]
 g.guards.push({x:s.cx+3,z:s.cz+3,route:i*3,recoverUntil:0,until:0})}
+const targets=assignGuards(g,free,danger)
 for(let a of g.guards){
 if(a.recoverUntil>g.t)continue
-let p=free.filter(p=>p.connected!==false&&p.state==='free'&&p.safe<=g.t&&((dist(a,p)<(danger?24:18)&&sight(a,p))||dist(a,p)<(p.running?15:3))).sort((p,q)=>dist(a,p)-dist(a,q))[0]
-if(p){a.memory={x:p.x,z:p.z};a.until=g.t+(danger?6:4)}
-a.chase=!!p
+const p=targets.get(a)
 if(p&&dist(a,p)<1.05&&sight(a,p)){
 if(ps.length===1&&p.hits<2){p.hits++;g.t+=25;p.safe=g.t+12}
 else{
  Object.assign(p,capsules[p.slot],{state:'held',running:false,yaw:0,pitch:0,safe:0,lock:p.lock+1,lockedAt:g.t})
  g.call={who:p.id,kind:2,x:p.x,z:p.z,until:g.t+9}
 }
-a.until=0;a.chase=false;a.recoverUntil=g.t+18;continue}
+a.until=0;a.chase=false;pursuits.delete(a);a.recoverUntil=g.t+18;continue}
 let b=p||(a.until>g.t?a.memory:sites[(a.route*7+1)%11])
-if(dist(a,b)<(b.en?2.75:.65)){a.route++;a.until=0;continue}
+if(dist(a,b)<(b.en?2.75:.65)){a.route++;a.until=0;pursuits.delete(a);continue}
 let v=next(a,b);a.yaw=Math.atan2(v.x-a.x,v.z-a.z)
-let l=Math.min(.25,dt*(p?(danger?3.95:3.38):a.until>g.t?3.2:2.15))
+let l=Math.min(.25,dt*(p?(danger?3.25:2.8):a.until>g.t?2.25:1.8))
+if(!targets.has(a)&&[...targets.values()].some(q=>q&&dist(q,a)<8&&
+ (q.x-a.x)*Math.sin(a.yaw)+(q.z-a.z)*Math.cos(a.yaw)>0))continue
 a.x+=Math.sin(a.yaw)*l;a.z+=Math.cos(a.yaw)*l
 }}
-return {WALK,SPRINT,needsPartner,capsules,prisoners,inReach,canWalk,pods,OPEN,active,choices,target,next,map,sites,dist,wall,clear,sight,game,join,act,tick,flow,key,W,H,EXIT,JAIL}
+return {WALK,SPRINT,investigate,needsPartner,capsules,prisoners,inReach,canWalk,pods,OPEN,active,choices,target,next,map,sites,dist,wall,clear,sight,game,join,act,tick,flow,key,W,H,EXIT,JAIL}
 })();if(typeof module!=='undefined')module.exports=Lab
 
 

@@ -213,7 +213,7 @@ panels.forEach((o,i)=>{
  if(g.strain?.damage===i){o.material=o.fault??=new T.MeshBasicMaterial();o.material.color.setHex(Math.sin(t*9)>0?0xff2200:0xffb825)}
  else if(Lab.active(g,i)||i===Lab.JAIL&&Experiment.canPropose())o.material=o.on??=new T.MeshBasicMaterial({color:0x47fff2})
  else if(g.finished.includes(i))o.material=o.done??=new T.MeshBasicMaterial({color:0x105049})
- else o.material=o.off??=new T.MeshBasicMaterial({color:0xff1425})
+ else o.material=o.off??=new T.MeshBasicMaterial({color:g.route&&i!==Lab.EXIT&&!g.route.includes(i)?0x111a1c:0xff1425})
 })
 for(let o of Object.values(actors)){o.visible=false;o.shade.visible=false;if(o.badge)o.badge.visible=false}
 function show(p,k,guard){let o=actors[k]??=makeActor(p,guard);o.visible=Lab.dist(p,me)<36&&(guard||Lab.dist(p,me)>.42)&&Visibility.canSee(p);o.shade.visible=o.visible;o.head.rotation.z=guard?.085*Math.sin(t*2.6):0;o.head.rotation.x=guard?.16+.08*Math.cos(t*4):0;o.position.set(p.x,0,p.z);o.shade.position.set(p.x,.01,p.z);o.rotation.y=guard?p.yaw:p.yaw+Math.PI

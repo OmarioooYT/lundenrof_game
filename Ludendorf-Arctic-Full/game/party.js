@@ -55,7 +55,7 @@ function device(){
 function invited(){return new URLSearchParams(location.search).get('room')?.toUpperCase()||''}
 function playMenu(){
  if(!profileReady)return profile(true)
- modal('تجربة منتصف الليل',`<p>١٥ دقيقة · ١٠ مهام · مصعد واحد</p>
+ modal('تجربة منتصف الليل',`<p>١٥ دقيقة · الفردي ٥ مهام${onServer?' · الجماعي ١٠ مهام':''}</p>
  ${onServer?'<button id="search" class="red" onclick="connect(false,null,true)">بحث عن لاعبين <span>٢ – ٨</span></button>':''}
  <button class="${onServer?'':'red'}" onclick="solo()">ابدأ تجربة فردية</button>
  ${onServer?`<button onclick="connect()">إنشاء غرفة خاصة</button><div class="joinBox"><input id="room" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="رمز الغرفة" maxlength="6" dir="ltr"><button id="join" onclick="connect(true)">انضمام</button></div><small>٢ إلى ٨ لاعبين · شارك رابط الغرفة مع أصحابك</small>`:`<small>اللعب الجماعي غير متاح حاليًا. تقدر تبدأ تجربة فردية.</small>`}

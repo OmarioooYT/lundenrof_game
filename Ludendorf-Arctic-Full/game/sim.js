@@ -24,7 +24,20 @@ hall([40,23],[43,23],[43,24],[45,24]);hall([7,23],[5,23],[5,28],[8,28])
 hall([3,29],[6,29],[6,33],[4,33]);hall([26,27],[24,27],[24,33],[27,33]);hall([45,28],[41,28],[41,33],[43,33])
 const map=plan.map(row=>row.join(''))
 const requires=[[],[0],[0],[0],[0],[2],[1],[3],[4],[5,6,7,8],[9],[]]
+// Solo has a generator, one rotating assignment, two keycards and the override.
+// Online rooms always use the original ten-station dependency graph.
+function soloGame(){
+ const g=game()
+ g.route=[0,1+Math.floor(Math.random()*6),7,8,9]
+ return g
+}
 function active(g,i){
+ if(g.route){
+  if(i===EXIT)return g.route.every(k=>g.finished.includes(k))
+  if(!g.route.includes(i)||g.finished.includes(i))return false
+  if(i===9)return g.route.every(k=>k===9||g.finished.includes(k))
+  return i===0||g.finished.includes(0)
+ }
  const broken=g.strain?.damage
  if(broken!=null&&(i===EXIT||requires[i]?.includes(broken)))return false
  return i!==JAIL&&!g.finished.includes(i)&&requires[i].every(n=>g.finished.includes(n))
@@ -165,7 +178,7 @@ if(!targets.has(a)&&[...targets.values()].some(q=>q&&dist(q,a)<8&&
  (q.x-a.x)*Math.sin(a.yaw)+(q.z-a.z)*Math.cos(a.yaw)>0))continue
 a.x+=Math.sin(a.yaw)*l;a.z+=Math.cos(a.yaw)*l
 }}
-return {WALK,SPRINT,investigate,needsPartner,capsules,prisoners,inReach,canWalk,pods,OPEN,active,choices,target,next,map,sites,dist,wall,clear,sight,game,join,act,tick,flow,key,W,H,EXIT,JAIL}
+return {WALK,SPRINT,soloGame,investigate,needsPartner,capsules,prisoners,inReach,canWalk,pods,OPEN,active,choices,target,next,map,sites,dist,wall,clear,sight,game,join,act,tick,flow,key,W,H,EXIT,JAIL}
 })();if(typeof module!=='undefined')module.exports=Lab
 
 

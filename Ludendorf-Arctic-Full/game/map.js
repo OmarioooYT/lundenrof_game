@@ -10,6 +10,7 @@ mapButton.textContent=mobile?(chart.hidden?'الخريطة':'إغلاق ✕'):ch
 if(chart.hidden)lock();else{document.exitPointerLock?.();let p=g.players[id];send({type:'move',x:p.x,z:p.z,yaw,running:false});drawMap()}}
 function choose(i){if(i>=Experiment.base?Experiment.targets().some(s=>s.pin===i):i>=Lab.JAIL?Lab.prisoners(g).some(c=>c.pin===i):Lab.active(g,i)){pin=i;toggleMap()}}
 paper.onclick=e=>{let r=paper.getBoundingClientRect(),x=((e.clientX-r.left)/r.width*980-10)/5,z=((e.clientY-r.top)/r.height*740-10)/5;let pod=Lab.prisoners(g).sort((a,b)=>Lab.dist(a,{x,z})-Lab.dist(b,{x,z}))[0];if(pod&&Lab.dist(pod,{x,z})<4.1){choose(pod.pin);return}let s=Experiment.targets().concat(Lab.choices(g)).find(s=>Lab.dist(s,{x,z})<7);if(s)choose(s.pin??s.i)}
+function mapNumber(i){return i===Lab.EXIT?'E':g.route?g.route.indexOf(i)+1:i+1}
 function drawMap(){
 if(chart.hidden)return
 let c=pen,p=g.players[id],goal=Experiment.goal(p)
@@ -31,7 +32,7 @@ for(const c of pods){
  btn.className=c.pin===pin?'sos active':'sos'
  btn.onclick=()=>choose(c.pin);list.append(btn)
 }
-for(let s of Lab.choices(g)){if(Experiment.agent&&s.i===Lab.EXIT)continue;let btn=document.createElement('button');btn.textContent=(s.i===10?'E':s.i+1)+' · '+s.title;btn.onclick=()=>choose(s.i);if(goal===s)btn.className='active';list.append(btn)}
+for(let s of Lab.choices(g)){if(Experiment.agent&&s.i===Lab.EXIT)continue;let btn=document.createElement('button');btn.textContent=mapNumber(s.i)+' · '+s.title;btn.onclick=()=>choose(s.i);if(goal===s)btn.className='active';list.append(btn)}
 list.insertAdjacentHTML('beforeend','<small>الأحمر كبسولة مقفولة · E المصعد<br>الوقت مستمر والحراس بيتحرّكوا</small>')}
 c.fillStyle='#071014';c.fillRect(0,0,980,740)
 c.fillStyle='#36494e'
@@ -40,6 +41,7 @@ c.font='bold 22px monospace';c.textAlign='center';c.textBaseline='middle'
 for(let s of Lab.sites){
 const special=extra.find(q=>q.i===s.i)
 if(s.i===Lab.JAIL&&!special)continue
+if(g.route&&s.i!==Lab.EXIT&&!g.route.includes(s.i))continue
 let x=s.x*5+10,y=s.z*5+10
 if(special||s.i===g.strain?.damage){
  c.fillStyle=special?.kind==='freeze'?'#197c98':'#ab172b'
@@ -50,7 +52,7 @@ if(special||s.i===g.strain?.damage){
 }
 c.fillStyle=s===goal?'#bd2738':s.i===11?'#ad7536':g.finished.includes(s.i)?'#18615a':Lab.active(g,s.i)?'#38739d':'#152326'
 c.beginPath();c.arc(x,y,19,0,Math.PI*2);c.fill()
-c.fillStyle='#fff';c.fillText(s.i===11?'H':s.i===10?'E':g.finished.includes(s.i)?'✓':s.i+1,x,y)}
+c.fillStyle='#fff';c.fillText(g.finished.includes(s.i)?'✓':mapNumber(s.i),x,y)}
 for(let p of Object.values(g.players)){
 if(p.connected===false||p.state!=='free')continue
 c.save();c.translate(10+p.x*5,10+p.z*5);c.rotate(-(p.id===id?yaw:p.yaw));c.fillStyle=p.id===id?'#68ffee':'#fff';c.beginPath();c.moveTo(0,-15);c.lineTo(9,10);c.lineTo(0,6);c.lineTo(-9,10);c.closePath();c.fill();c.restore()}

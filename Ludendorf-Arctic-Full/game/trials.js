@@ -38,11 +38,33 @@ if(chosen.textContent===v){chosen.disabled=e.disabled=true;if(++count===6)pass()
 chosen=null});el.side=j}))
 loop(t=>{if(t>deadline){fault();deadline=t+15000;count=0;for(let e of b.children)e.disabled=false}hint.textContent='وصّل الرموز المتطابقة بين العمودين · '+Math.ceil((deadline-t)/1000)+' ث'})
 }else if(mode===2){
-let hits=0,target=15+rand(70),pos=0,goal=i===Lab.JAIL?2:5
-b.innerHTML='<div class="track"><i></i><span></span></div>';let mark=b.querySelector('i'),needle=b.querySelector('span')
-function draw(){mark.style.left=(target-7)+'%';hint.textContent=(capsule?'لفتح الكبسولة ثبّت المؤشر مرتين في الأخضر · ':'ثبّت المؤشر داخل المنطقة الخضراء · ')+hits+' / '+goal}draw()
-loop(t=>{pos=50+49*Math.sin(t*(.0026+hits*.00038));needle.style.left=pos+'%'})
-btn('تثبيت',()=>{if(Math.abs(pos-target)<=7){if(++hits===goal)return pass()}else{fault();hits=Math.max(0,hits-1)}target=15+rand(70);draw()})
+// The visible zone and the hit test use the same bounds.
+const radius=17,goal=capsule?1:2
+let hits=0,target=30,pos=2
+b.classList.add('dial')
+b.innerHTML='<div class="track"><i></i><span></span></div>'
+const zone=b.querySelector('i'),needle=b.querySelector('span')
+const inside=()=>Math.abs(pos-target)<=radius
+function draw(){
+ zone.style.width=radius*2+'%';zone.style.left=target-radius+'%'
+ hint.textContent=(capsule?'ثبّت مرة واحدة في الأخضر لتحرير زميلك':'اضغط تثبيت لما المؤشر يدخل الأخضر')+' · '+hits+' من '+goal
+}
+const lock=btn('تثبيت',()=>{
+ if(!inside()){
+  result.textContent='جرّب تاني لما المؤشر يدخل الأخضر'
+  return
+ }
+ if(++hits===goal)return pass()
+ target=70;draw()
+ result.textContent='تمام، باقي مرة واحدة'
+})
+const start=performance.now()
+draw()
+loop(t=>{
+ pos=50-48*Math.cos((t-start)*.00135)
+ needle.style.left=pos+'%'
+ lock.classList.toggle('lit',inside())
+})
 }else if(mode===3){
 grid(4);let state=range(16).map(()=>false),els=state.map((_,k)=>btn('○',()=>{flip(k);paint();if(state.every(v=>!v))pass()}))
 function flip(k){for(let j of [k,k+4,k-4,...(k%4?[k-1]:[]),...(k%4!==3?[k+1]:[])])if(j>=0&&j<16)state[j]=!state[j]}
@@ -52,12 +74,38 @@ moves.forEach(flip);paint();hint.textContent='أطفئ العدوى كلها. ك
 let help=btn('تلميح',()=>{fault();state.fill(false);moves.forEach(flip);paint();moves.forEach(j=>els[j].classList.add('lit'));later(1500,()=>els.forEach(e=>e.classList.remove('lit')))})
 help.style.gridColumn='1 / -1'
 }else if(mode===4){
-grid(4);hint.textContent='اكشف أزواج العيّنات المتطابقة';let prev,busy=false,count=0,miss=0
-shuffle([...('◆♧☣▲☢♢✚✳'.repeat(2))]).forEach(v=>{let el=btn('?',e=>{
-if(busy||prev===e)return;e.textContent=v;e.classList.add('lit')
-if(!prev){prev=e;return}
-if(prev.textContent===v){prev.disabled=e.disabled=true;prev=null;if(++count===8)pass()}
-else{busy=true;if(++miss%4===0)fault();later(620,()=>{for(let x of [e,prev]){x.textContent='?';x.classList.remove('lit')}prev=null;busy=false})}})})
+const icons=['▲','●','✚','★'],colors=['#ff956f','#72dbff','#75efb4','#ffdc68']
+grid(4);b.classList.add('pairs')
+let prev=null,busy=true,count=0
+function reveal(el,k){
+ el.textContent=icons[k];el.style.setProperty('--ink',colors[k]);el.classList.add('shown')
+}
+function hide(el){el.textContent='؟';el.classList.remove('shown')}
+function progress(){hint.textContent='اختار كل رمزين زي بعض · '+count+' من '+icons.length}
+const cards=shuffle([...range(icons.length),...range(icons.length)]).map(k=>{
+ const card=btn('',el=>{
+  if(busy||prev===el||el.disabled)return
+  reveal(el,k)
+  if(!prev){prev=el;return}
+  const first=prev;prev=null
+  if(first.textContent===el.textContent){
+   first.disabled=el.disabled=true
+   if(++count===icons.length)return pass()
+   progress()
+  }else{
+   busy=true
+   later(850,()=>{hide(first);hide(el);busy=false})
+  }
+ })
+ reveal(card,k)
+ return card
+})
+function preview(n){
+ if(!n){cards.forEach(hide);busy=false;progress();return}
+ hint.textContent='احفظ أماكن الرموز · '+n+' ث'
+ later(1000,()=>preview(n-1))
+}
+preview(3)
 }else if(mode===5){
 hint.textContent='اضغط باستمرار لزيادة الضغط وسيب لخفضه. اجمع ٧ ثواني داخل النطاق.'
 b.innerHTML='<div class="track"><i style="left:38%;width:24%"></i><span></span></div><progress max="7" value="0"></progress>'

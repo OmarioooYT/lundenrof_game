@@ -298,3 +298,14 @@ body:not(.phone) #hud.nightmare #grab{visibility:hidden}
  .phone #panel.studio section{justify-content:safe center;gap:clamp(3px,1.7vh,9px)}
  .phone #panel.studio section button{min-height:clamp(32px,9.5vh,44px)}
 }
+
+
+#board.dial .track{border-radius:5px;background:#3c1d23;height:42px}
+#board.dial .track i{background:#187957;border-inline:2px solid #62ffb9}
+#board.dial .track span{left:2%;width:5px;transform:translateX(-50%);box-shadow:0 0 9px #fff;pointer-events:none}
+#board.dial button{min-height:48px;font:bold 1.15em Tahoma,Arial}
+#panel.trial:has(.dial) #result{min-height:1.8em;font-size:.94em;direction:rtl}
+#board.pairs{gap:clamp(5px,1.2vh,12px)}
+#board.pairs button{height:clamp(49px,12dvh,95px);padding:0;border-color:#415764;background:#102028;color:#849ba5;font:700 clamp(22px,5dvh,36px) Arial;transition:background .15s,border-color .15s}
+#board.pairs button.shown{color:var(--ink);border-color:var(--ink);background:#18282e}
+#board.pairs button:disabled{opacity:.6;background:#0a3028;border-color:#397567}

@@ -2,8 +2,17 @@ const $=id=>document.getElementById(id),panel=$('panel'),pa=$('pa'),score=$('sco
 let conf=JSON.parse(localStorage.ldSettings||'{}'),quality=conf.quality??!mobile,volume=conf.volume??.8,sens=conf.sens??1,person=conf.person||{name:'SKR_99',num:'099',face:1,hair:1,color:4}
 let cinematic=conf.cinematic??(!mobile&&!matchMedia('(prefers-reduced-motion: reduce)').matches),showFPS=conf.showFPS??false
 let id='solo',g,ws,code,started=false,keys={},yaw=0,pitch=0,joy=[0,0],audioCtx,near,local,quiz=-1,prev=0
-function save(){localStorage.ldSettings=JSON.stringify({person,volume,quality,sens,cinematic,showFPS})}
-function modal(title,html,cls=''){document.exitPointerLock?.();resetControls();panel.scrollTop=0;panel.className=cls;panel.innerHTML='<header>L U D E N D O R F</header><h2>'+title+'</h2>'+html;if(!panel.open)panel.showModal()}
+let scares=conf.scares??!matchMedia('(prefers-reduced-motion: reduce)').matches
+function save(){localStorage.ldSettings=JSON.stringify({person,volume,quality,sens,cinematic,showFPS,scares})}
+function modal(title,html,cls=''){
+ document.exitPointerLock?.();resetControls();panel.scrollTop=0;panel.className=cls
+ panel.innerHTML='<header>L U D E N D O R F</header><h2>'+title+'</h2>'+html
+ if(!panel.open){
+  panel.showModal()
+  // Invitations and reconnection dialogs can arrive while the phone is upright.
+  if(turnPhone.open){turnPhone.close();turnPhone.showModal()}
+ }
+}
 const back='<button onclick="closeUI()">رجوع</button>',leave='<button onclick="home()">القائمة الرئيسية</button>'
 function closeUI(){quiz=-1;rescueLock=null;Experiment.cancel();panel.close();if(started)lock()}
 panel.oncancel=e=>{e.preventDefault();if(!ws&&!started&&!g?.end&&g?.players[id]?.state!=='out'||started&&!g.end&&g.players[id].state!=='out')closeUI()}
@@ -12,6 +21,7 @@ modal('الإعدادات',`<label>الصوت<input type="range" min="0" max="1"
 <label>حساسية النظر<input type="range" min=".3" max="3" step=".1" value="${sens}" oninput="sens=+this.value;save()"></label>
 <button onclick="quality=!quality;resize();save();settings()">الرسوم · ${quality?'عالية · انعكاسات وظلال':'اقتصادية'}</button>
 <button onclick="cinematic=!cinematic;save();settings()">حركة سينمائية · ${cinematic?'مفعّلة':'متوقفة'}</button>
+<button id="scareSetting" onclick="scares=!scares;save();settings()">مفاجآت الرعب · ${scares?'مفعّلة':'مخفّفة'}</button>
 <button onclick="showFPS=!showFPS;$('meter').hidden=!showFPS;save();settings()">عداد الأداء · ${showFPS?'ظاهر':'مخفي'}</button>
 <p>${mobile?'حرّك العصا بإبهامك الشمال واسحب باليمين للنظر. اضغط ركض مرة، ولما تسيب العصا هترجع للمشي.':'R لنداء الفريق · Shift + R للتحذير · F لالتقاط ورمي الأغراض · WASD للحركة · الماوس للنظر · Shift للجري · E للتفاعل · M للخريطة'}<br>${started?'الوقت مستمر أثناء الإعدادات':''}</p>`+back+(started?leave:''))}
 // Some phone browsers keep media element volume fixed. Mix both tracks in Web Audio.
@@ -45,7 +55,7 @@ function lock(){if(!mobile&&renderer&&!document.pointerLockElement)renderer.domE
 function begin(){
 $('meter').hidden=!showFPS;prev=performance.now();started=true;panel.close();$('home').hidden=true;$('hud').hidden=false;$('number').textContent=g.players[id].num
 level(pa,volume);pa.currentTime=0;pa.play().catch(()=>{$('prompt').textContent='اضغط لتشغيل الصوت'});level(score,.035*volume);score.play().catch(()=>{})
-try{build()}catch(e){console.error(e);modal('تعذّر تشغيل WebGL','<p>فعّل تسريع الرسوم في المتصفح.</p>'+leave);return}
+try{build();Nightmare.init();syncOrientation()}catch(e){console.error(e);modal('تعذّر تشغيل WebGL','<p>فعّل تسريع الرسوم في المتصفح.</p>'+leave);return}
 renderer.domElement.onclick=()=>{lock();audioCtx.resume();if(pa.paused&&g.t<9)pa.play();if(score.paused)score.play()}
 lock();requestAnimationFrame(frame)}
 function fx(freq,dur,level,pan=0){
@@ -63,10 +73,46 @@ function resetControls(){
  stick.firstChild.style.transform=''
  runButton.setAttribute('aria-pressed','false')
 }
+const turnPhone=$('turnPhone'),portrait=matchMedia('(orientation: portrait)')
+function syncOrientation(){
+ if(!mobile)return
+ resetControls()
+ if(portrait.matches){
+  if(!turnPhone.open){
+   document.activeElement?.blur()
+   turnPhone.showModal()
+  }
+  $('turnMatch').hidden=!(started&&ws&&!g.end)
+  if(started&&!g.end){
+   const p=g.players[id]
+   if(p?.state==='free'&&p.running){
+    p.running=false
+    if(ws)send({type:'move',x:p.x,z:p.z,yaw,pitch,running:false})
+   }
+   Nightmare.stop()
+   if(!ws){pa.pause();score.pause()}
+  }
+ }else if(turnPhone.open){
+  turnPhone.close()
+  prev=performance.now()
+  if(started&&!ws&&!g.end){
+   if(g.t<9)pa.play().catch(()=>{})
+   score.play().catch(()=>{})
+  }
+ }
+}
 if(mobile){
  document.documentElement.classList.add('phone')
+ turnPhone.oncancel=e=>e.preventDefault()
+ addEventListener('keydown',e=>{
+  if(turnPhone.open){e.preventDefault();e.stopImmediatePropagation()}
+ },true)
+ portrait.addEventListener?.('change',syncOrientation)
+ addEventListener('resize',syncOrientation)
+ addEventListener('pageshow',syncOrientation)
+ syncOrientation()
  $('radio').querySelector('button').textContent='نداء'
- const active=()=>started&&!panel.open&&chart.hidden&&!g.end
+ const active=()=>started&&!turnPhone.open&&!panel.open&&chart.hidden&&!g.end
  // Track the two fingers separately so switching targets never rotates the view.
  document.addEventListener('pointerdown',e=>{
   if(!active()||aimPointer!==null||e.target!==renderer?.domElement)return
@@ -102,10 +148,9 @@ if(mobile){
  for(const name of ['pointercancel','pointerup','lostpointercapture'])document.addEventListener(name,release,true)
  runButton.onclick=()=>{if(active())runButton.setAttribute('aria-pressed',String(runButton.getAttribute('aria-pressed')!=='true'))}
  document.addEventListener('visibilitychange',()=>{if(document.hidden)resetControls()})
- addEventListener('resize',resetControls)
  document.addEventListener('contextmenu',e=>{if(!e.target.closest('input'))e.preventDefault()})
  document.addEventListener('pointerdown',()=>{
-  if(started&&!g.end&&audioCtx){
+  if(started&&!turnPhone.open&&!g.end&&audioCtx){
    if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{})
    if(score.paused)score.play().catch(()=>{})
    if(pa.paused&&g.t<9)pa.play().catch(()=>{})
@@ -117,10 +162,12 @@ if(mobile){
 let lastHits=0,lastState='free',foot=0,lastSent=0,step=0,beat=0,hall=0,opened=false
 function frame(now){
 let dt=(now-prev)/1000;prev=now
+if(turnPhone.open){requestAnimationFrame(frame);return}
 if(!ws)Lab.tick(g,dt);if(panel.open||!chart.hidden){g.players[id].running=false;energy=Math.min(100,energy+dt*7)}
 dt=Math.min(.08,dt)
 let p=g.players[id],t=g.t,ps=Object.values(g.players),held=ps.filter(q=>q.state==='held'),out=ps.filter(q=>q.state==='out')
 if(g.end||p.state==='out'||p.frozen){
+ Nightmare.stop()
  sessionStorage.removeItem('ldSession');chart.hidden=true;score.pause();pa.pause()
  let escaped=p.state==='out'
  if(p.frozen||Experiment.agent&&g.end){
@@ -168,12 +215,12 @@ let closed=t<Lab.OPEN,walk=0,run=!spent&&(keys.ShiftLeft||keys.ShiftRight||(mobi
 if(!closed&&!trapped&&!opened){opened=true;$('pod').classList.add('open');vent();fx(240,1.4,.32)}
 if(!closed&&(!ws||ws.readyState===1)&&p.state==='free'&&!panel.open&&chart.hidden){
 let u=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy[0],v=(keys.KeyS?1:0)-(keys.KeyW?1:0)+joy[1]
-walk=Math.min(1,Math.hypot(u,v));energy=Math.max(0,Math.min(100,energy+dt*(run&&walk?-17:7)));if(energy<=0)spent=true;if(energy>=35)spent=false;let l=dt*(run?6.43:3.3)/Math.max(1,Math.hypot(u,v))
+walk=Math.min(1,Math.hypot(u,v));energy=Math.max(0,Math.min(100,energy+dt*(run&&walk?-17:7)));if(energy<=0)spent=true;if(energy>=35)spent=false;let l=dt*(run?Lab.SPRINT:Lab.WALK)/Math.max(1,Math.hypot(u,v))
 let x=p.x+(Math.cos(yaw)*u+Math.sin(yaw)*v)*l,z=p.z+(Math.cos(yaw)*v-Math.sin(yaw)*u)*l
 if(Lab.canWalk(g,p,x,p.z))p.x=x;if(Lab.canWalk(g,p,p.x,z))p.z=z
 p.running=!!run&&walk>.1
 if(now-lastSent>45){send({type:'move',x:p.x,z:p.z,yaw,pitch,running:p.running});lastSent=now}
-if(walk&&now>step){step=now+(run?233:380);fx(112,.15,.1)}}
+if(walk&&now>step){step=now+1000*(run?1.5/Lab.SPRINT:1.25/Lab.WALK);fx(112,.15,.1)}}
 $('energy').value=energy;let target=Experiment.goal(p),d=Lab.dist(p,target)
 const byRange=cells.sort((a,b)=>Lab.dist(a,p)-Lab.dist(b,p))
 const selected=cells.find(c=>c.pin===pin)
@@ -199,14 +246,15 @@ if(mobile){
  runButton.disabled=spent
  if(spent)runButton.setAttribute('aria-pressed','false')
 }
-let guard=g.guards.filter(h=>h.recoverUntil<=t).sort((a,b)=>Lab.dist(a,p)-Lab.dist(b,p))[0],risk=guard?Math.max(0,1-Lab.dist(guard,p)/14):0
+let guard=g.guards.filter(h=>h.recoverUntil<=t).sort((a,b)=>Lab.dist(a,p)-Lab.dist(b,p))[0],proximity=guard?Math.max(0,1-Lab.dist(guard,p)/14):0,risk=Experiment.agent?0:proximity
 if($('warning')){$('warning').textContent=(risk>.2?'⚠ حارس قريب! ':'الوقت مستمر · ')+$('time').textContent;}if(risk>.22&&!near&&p.state==='free')$('prompt').textContent=guard.chase?'اهرب! لفّ عند أقرب زاوية عشان الحارس يفقدك':'خطوات قريبة…';if(p.releasedAt!=null&&t<p.safe&&!near&&!trapped)$('prompt').textContent='تم تحريرك · حماية '+Math.ceil(p.safe-t)+' ث';if(p.safe>t&&p.hits)$('prompt').textContent='خسرت ٢٥ ثانية · محاولات متبقية '+(3-p.hits)+'';level(score,volume*(t<10?.035:.19+t/4500+risk*.52))
-if(risk&&now>foot){foot=now+(guard.chase?310:535);let pan=Math.sin(Math.atan2(guard.x-p.x,p.z-guard.z)+yaw);fx(155,.16,risk*.37,pan);fx(66,.33,risk*.3,pan)}
+if(proximity&&now>foot){foot=now+(guard.chase?310:535);let pan=Math.sin(Math.atan2(guard.x-p.x,p.z-guard.z)+yaw);fx(155,.16,proximity*.37,pan);fx(66,.33,proximity*.3,pan)}
 if(risk&&now>beat){beat=now+820-risk*510;fx(94,.28,risk*.34,Math.sin(Math.atan2(guard.x-p.x,p.z-guard.z)+yaw))}
-let mir=t>95&&t%83<2.2;haunt(t,p,yaw,mir)
+Nightmare.update(t,p,yaw,dt,risk)
+let mir=scares&&Nightmare.kind==='watch'&&t>95
 if(mir&&now>hall){hall=now+3000;fx(1430,1.8,.08,Math.sin(t));fx(79,1.3,.28,-.7)}
-$('mirage').style.background='radial-gradient(ellipse,transparent 33%,rgba('+Math.round(160*risk)+',0,0,.78))'
-renderer.domElement.style.filter=mir?'grayscale(1) contrast(1.42) blur(1.3px)':'none'
+$('mirage').style.background='radial-gradient(ellipse,transparent 25%,rgba('+Math.round(160*risk)+',0,0,'+(.78+.21*Nightmare.darkness)+'))'
+renderer.domElement.style.filter=mir?'grayscale(1) contrast(1.42) blur(1.3px)':Nightmare.darkness?'contrast(1.17) saturate(.62)':'none'
 Experiment.status();teamInfo(p);if(!chart.hidden&&now-lastMapFrame>90){drawMap();lastMapFrame=now}draw(g,p,yaw+(mir?Math.sin(t*24)*.035:0),pitch+(closed?-.1+.035*Math.sin(t):0),Math.sin(t*(run?22:14))*walk*(cinematic?.025:0),dt)
 requestAnimationFrame(frame)}
 

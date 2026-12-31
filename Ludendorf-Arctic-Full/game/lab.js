@@ -121,7 +121,7 @@ mirrorCam.aspect=cam.aspect;mirrorCam.fov=cam.fov;mirrorCam.near=.1;mirrorCam.fa
 mirrorCam.position.set(me.x,-cam.position.y,me.z);mirrorCam.rotation.set(-pitch,yaw,-bob*.2,'YXZ')
 ground.visible=false;hand.visible=false;for(let o of shadows){o.wasVisible=o.visible;o.visible=false}
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(reflector);renderer.render(scene,mirrorCam);renderer.setRenderTarget(null);renderer.shadowMap.autoUpdate=false
-ground.visible=true;hand.visible=t>=Lab.OPEN&&me.state==='free';for(let o of shadows)o.visible=o.wasVisible
+ground.visible=true;hand.visible=t>=Lab.OPEN&&me.state==='free'&&Nightmare.kind!=='rush';for(let o of shadows)o.visible=o.wasVisible
 }}
 
 function shaft(x,z,c){
@@ -130,23 +130,4 @@ transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
 vertexShader:`varying vec3 v,n;varying float h;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;h=uv.y;gl_Position=projectionMatrix*p;}`,
 fragmentShader:`varying vec3 v,n;varying float h;uniform vec3 tint;void main(){float f=abs(dot(normalize(n),normalize(v)));gl_FragColor=vec4(tint,.095*h*h*f*(1.-smoothstep(6.,23.,length(v))));}`}))
 o.position.set(x,1.93,z);scene.add(o)}
-let lastHaunt=-1
-function haunt(t,p,yaw,active){
-let time=(t-18)%53
-if(t<18||time>1.4||p.state!=='free'){
-if(ghost)ghost.visible=false;return}
-if(!ghost){
-ghost=subject({face:0,num:'',name:'',hair:2,color:0})
-ghost.traverse(o=>{if(o.isMesh)o.material=new T.MeshBasicMaterial({color:0x030405})})
-ghost.scale.set(.8,1.22,.8);ghost.head.rotation.z=-.36;scene.add(ghost)}
-let event=Math.floor((t-18)/53)
-if(lastHaunt!==event){
-lastHaunt=event;let point
-for(let d of [12,9,7,5,4]){
-let b={x:p.x-Math.sin(yaw-.09)*d,z:p.z-Math.cos(yaw-.09)*d}
-if(Lab.clear(b.x,b.z)&&Lab.sight(p,b)){point=b;break}}
-if(point){ghost.position.set(point.x,0,point.z);ghost.rotation.y=yaw;ghost.visible=true;fx(75,.83,.21,-.32);fx(250,.39,.15,.48)}
-else ghost.visible=false}
-if(ghost.visible&&time>1.03){ghost.visible=false;fx(128,.36,.11,.87)}
 
-}

@@ -204,6 +204,9 @@ threatLight.intensity=hunter&&Lab.dist(hunter,me)<16?11:0
 if(hunter)threatLight.position.set(hunter.x,2.15,hunter.z)
 cam.position.set(me.x,1.61+bob,me.z);cam.rotation.set(pitch,yaw,bob*.2,'YXZ')
 ambient.color.setRGB(.45+alarm,.72-alarm*.48,.88-alarm*.6);ambient.intensity=(g.done?.88:.65)*(Math.sin(t*3.7)>.94?.52:1);torch.intensity=t<Lab.OPEN||me.state==='held'?3:ghost?.visible?4:39+2*Math.sin(t*21)
+torch.intensity*=1-Nightmare.darkness
+ambient.intensity*=1-Nightmare.darkness
+if(Nightmare.kind==='rush')hand.visible=false
 floorMat.uniforms.alert.value=alarm;dust.position.y=.26*Math.sin(t)
 panels.forEach((o,i)=>{
  if(g.strain?.damage===i){o.material=o.fault??=new T.MeshBasicMaterial();o.material.color.setHex(Math.sin(t*9)>0?0xff2200:0xffb825)}
@@ -228,7 +231,7 @@ if(rig.x!==undefined&&Math.hypot(p.x-rig.x,p.z-rig.z)>.003)rig.until=t+.145
 rig.x=p.x;rig.z=p.z
 let moving=p.state==='free'&&t<rig.until
 rig.blend=T.MathUtils.damp(rig.blend||0,moving?1:0,16,dt)
-rig.phase=(rig.phase||0)+dt*(p.running?13:8)*rig.blend
+rig.phase=(rig.phase||0)+dt*Math.PI*(p.running?Lab.SPRINT/1.5:Lab.WALK/1.25)*rig.blend
 let pace=rig.blend*(p.running?1.28:1),swing=Math.sin(rig.phase)*pace
 for(let side=0;side<2;side++){
  let dir=side?-1:1,lift=Math.max(0,-dir*Math.cos(rig.phase))*pace

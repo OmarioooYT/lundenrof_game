@@ -6,7 +6,9 @@ function device(){
  return key}
 function invited(){return new URLSearchParams(location.search).get('room')?.toUpperCase()||''}
 function playMenu(){
- modal('تجربة منتصف الليل',`<p>١٥ دقيقة · ١٠ مهام · مصعد واحد</p><button class="red" onclick="solo()">ابدأ تجربة فردية</button>
+ modal('تجربة منتصف الليل',`<p>١٥ دقيقة · ١٠ مهام · مصعد واحد</p>
+ ${onServer?'<button id="search" class="red" onclick="connect(false,null,true)">بحث عن لاعبين <span>٢ – ٨</span></button>':''}
+ <button class="${onServer?'':'red'}" onclick="solo()">ابدأ تجربة فردية</button>
  ${onServer?`<button onclick="connect()">إنشاء غرفة خاصة</button><div class="joinBox"><input id="room" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="رمز الغرفة" maxlength="6" dir="ltr"><button id="join" onclick="connect(true)">انضمام</button></div><small>٢ إلى ٨ لاعبين · شارك رابط الغرفة مع أصحابك</small>`:`<small>اللعب الجماعي غير متاح حاليًا. تقدر تبدأ تجربة فردية.</small>`}
  <small id="error"></small>`+back)
  if($('room')){$('room').value=invited().slice(0,6);$('room').onkeydown=e=>{if(e.key==='Enter')connect(true)}}}
@@ -74,14 +76,58 @@ function updateLobby(){
  $('ready').hidden=leader;$('start').hidden=!leader;$('start').disabled=!ok
  $('ready').textContent=g.players[id].ready?'إلغاء الجاهزية':'أنا جاهز'
  $('note').textContent=all.length<2?'شارك الرابط مع صديق للبدء':ok?'الفريق جاهز · المضيف يبدأ الجولة':'لازم كل اللاعبين يكونوا جاهزين'}
-function connect(join=false,restore=null){
+function cancelSearch(message=''){
+ if(started||!$('cancelSearch'))return
+ const socket=ws
+ ws=null;g=null;id='solo';code='';recovery=null;retries=0
+ sessionStorage.removeItem('ldSession')
+ if(socket?.readyState===1)socket.send(JSON.stringify({type:'leave'}))
+ socket?.close()
+ playMenu()
+ $('error').textContent=message
+}
+panel.addEventListener('cancel',()=>{if($('cancelSearch'))cancelSearch()})
+function searchPanel(){
+ modal('بحث عن لاعبين',`<div class="matchStatus">
+ <span id="matchClock" dir="ltr">···</span>
+ <div><b id="matchTitle" role="status">جارٍ الاتصال…</b>
+ <small id="matchHint">جولة عامة · ٢ إلى ٨ لاعبين</small></div></div>
+ <div class="matchHeader">فريق الهروب <b id="matchCount" dir="ltr">– / 8</b></div>
+ <div id="matchSlots"></div>
+ <button id="cancelSearch" onclick="cancelSearch()">إلغاء البحث</button>`,'matchmaking')
+}
+function updateSearch(wait){
+ const players=Object.values(g.players).sort((a,b)=>a.slot-b.slot)
+ const counting=wait!=null
+ $('matchClock').textContent=counting?String(wait).padStart(2,'0'):'···'
+ const time=wait===1?'ثانية':wait===2?'ثانيتين':wait+' ثواني'
+ $('matchTitle').textContent=counting?'الجولة هتبدأ خلال '+time:'في انتظار لاعب تاني…'
+ $('matchHint').textContent=counting?'هنبدأ فورًا لو الفريق اكتمل':'العد هيبدأ مع تاني لاعب'
+ $('matchCount').textContent=players.length+' / 8'
+ const slots=$('matchSlots')
+ const key=players.map(p=>p.id).join(',')
+ if(slots.dataset.key===key)return
+ slots.dataset.key=key;slots.replaceChildren()
+ for(let i=0;i<8;i++){
+  const p=players[i],row=document.createElement('div')
+  if(p){
+   const number=document.createElement('b'),name=document.createElement('bdi')
+   number.textContent='#'+p.num;name.textContent=p.name
+   row.append(number,name)
+   if(p.id===id){row.className='self';row.append('أنت')}
+  }else{row.className='vacant';row.textContent='—'}
+  slots.append(row)
+ }
+}
+function connect(join=false,restore=null,search=false){
  let c=restore?.code||(join?$('room').value.trim().toUpperCase():'')
  if(join&&!restore&&!/^[A-F0-9]{6}$/.test(c))return $('error').textContent='اكتب رمز الغرفة المكوّن من ٦ خانات'
- if(!restore){prime();modal('جارٍ الاتصال…',quitParty)}
- let socket=ws=new WebSocket(endpoint),fresh=true
- socket.onopen=()=>socket.send(JSON.stringify({type:'join',code:c,device:device(),resume:restore?.token,...person}))
+ if(!restore){prime();if(search)searchPanel();else modal('جارٍ الاتصال…',quitParty)}
+ let socket=ws=new WebSocket(endpoint),fresh=true,pending
+ socket.onopen=()=>{if(socket===ws)socket.send(JSON.stringify({...person,type:search?'search':'join',code:c,device:device(),resume:restore?.token}))}
  socket.onclose=e=>{
  if(socket!==ws||closing||g?.end)return
+ if(search&&!started)return cancelSearch('انقطع الاتصال بالسيرفر. جرّب البحث تاني.')
  if(e.code!==4001&&recovery&&retries<14){
  retries++;$('network').hidden=false
  setTimeout(()=>{if(!closing&&socket===ws)connect(false,recovery)},Math.min(2600,retries*550));return}
@@ -89,14 +135,19 @@ function connect(join=false,restore=null){
  socket.onmessage=e=>{
  if(socket!==ws)return
  let v=JSON.parse(e.data)
+ if(search&&!started&&v.error)return cancelSearch(v.error)
  if(v.error){closing=true;socket.close();sessionStorage.removeItem('ldSession');modal(v.error,quitParty);return}
  if(v.code){
- id=v.id;code=v.code;recovery={id,code,token:v.token};sessionStorage.ldSession=JSON.stringify(recovery);retries=0
+ id=v.id;code=v.code;pending={id,code,token:v.token}
+ if(search)return
+ recovery=pending;sessionStorage.ldSession=JSON.stringify(recovery);retries=0
+ if(v.publicMatch){$('network').hidden=true;return}
  $('network').hidden=true;if(!started)lobby(v.addresses||[])
  return}
  if(!v.g)return
  let old=g?.players[id];g=v.g;cloud=v.cloud;lastSeen=performance.now()
- if(!g.run)updateLobby()
+ if(search&&g.run&&pending){recovery=pending;sessionStorage.ldSession=JSON.stringify(recovery);pending=null}
+ if(!g.run){if(search)updateSearch(v.wait);else updateLobby()}
  else if(!started&&!closing){begin();if(g.t>10){pa.pause();$('pod').classList.add('open');opened=true}}
  else if(!fresh&&old?.state==='free'&&g.players[id].state==='free'&&Lab.dist(old,g.players[id])<1.6)Object.assign(g.players[id],{x:old.x,z:old.z})
  fresh=false}}

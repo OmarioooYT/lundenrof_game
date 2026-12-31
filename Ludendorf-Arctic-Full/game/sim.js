@@ -23,7 +23,11 @@ hall([40,23],[43,23],[43,24],[45,24]);hall([7,23],[5,23],[5,28],[8,28])
 hall([3,29],[6,29],[6,33],[4,33]);hall([26,27],[24,27],[24,33],[27,33]);hall([45,28],[41,28],[41,33],[43,33])
 const map=plan.map(row=>row.join(''))
 const requires=[[],[0],[0],[0],[0],[2],[1],[3],[4],[5,6,7,8],[9],[]]
-function active(g,i){return i!==JAIL&&!g.finished.includes(i)&&requires[i].every(n=>g.finished.includes(n))}
+function active(g,i){
+ const broken=g.strain?.damage
+ if(broken!=null&&(i===EXIT||requires[i]?.includes(broken)))return false
+ return i!==JAIL&&!g.finished.includes(i)&&requires[i].every(n=>g.finished.includes(n))
+}
 function choices(g){return sites.filter(s=>active(g,s.i))}
 // Order is the original spawn order. Slot stays fixed even after host migration.
 const capsules=Array.from({length:8},(_,slot)=>({slot,x:[32,28,36,24][slot%4],z:slot<4?36:40}))
@@ -38,7 +42,7 @@ function canWalk(g,p,x,z){
  if(!clear(x,z))return false
  if(x<22||x>38||z<34||z>42)return true
  // A teammate already inside the radius when a door closes can always move out.
- return !Object.values(g.players).some(q=>q.state==='held'&&Math.hypot(x-q.x,z-q.z)<Math.min(1.23,dist(p,q)))
+ return !Object.values(g.players).some(q=>(q.state==='held'||q.frozen)&&Math.hypot(x-q.x,z-q.z)<Math.min(1.23,dist(p,q)))
 }
 function target(g,p,pin){
  if(pin>=JAIL){let pod=prisoners(g).find(c=>c.pin===pin);if(pod)return pod}
@@ -64,6 +68,10 @@ for(let [a,b] of [[0,1],[2,5],[3,7],[4,8]])if(Math.random()<.5)[order[a],order[b
 return {t:0,run:false,players:{},guards:[],finished:[],done:0,order,last:'',host:'',noise:0}}
 function join(g,id,a){let slot=0;while(Object.values(g.players).some(p=>p.slot===slot))slot++
 g.players[id]={id,...capsules[slot],yaw:0,lock:0,name:String(a.name||'Subject').slice(0,12),num:String(a.num).replace(/\D/g,'').slice(0,3),hair:+a.hair||0,face:+a.face||0,color:+a.color||0,state:'free',safe:0,hits:0};if(!g.host)g.host=id}
+function needsPartner(g,id){
+ // Never require cooperation from a possible agent when only two players remain free.
+ return g.done===1&&g.last===id&&Object.values(g.players).filter(q=>q.connected!==false&&q.state==='free').length>(g.strain?2:1)
+}
 function act(g,id,a){
 let p=g.players[id];if(!p||g.end)return
 if(a.type==='start'&&id===g.host&&!g.run){g.run=true;Dynamics.setup(g,Lab);return}
@@ -84,7 +92,7 @@ if(a.i===JAIL){
 let s=sites[a.i];if(!s||dist(p,s)>3.6||!sight(p,s))return
 if(!active(g,s.i))return
 if(s.i===EXIT){p.state='out';return}
-if(g.done===1&&Object.values(g.players).filter(q=>q.connected!==false&&q.state==="free").length>1&&g.last===id)return
+if(needsPartner(g,id))return
 if(a.solved!==g.order[s.i])return
 g.finished.push(s.i);g.done++;g.last=id
 }
@@ -115,7 +123,7 @@ let v=next(a,b);a.yaw=Math.atan2(v.x-a.x,v.z-a.z)
 let l=Math.min(.25,dt*(p?(danger?3.95:3.38):a.until>g.t?3.2:2.15))
 a.x+=Math.sin(a.yaw)*l;a.z+=Math.cos(a.yaw)*l
 }}
-return {capsules,prisoners,inReach,canWalk,pods,OPEN,active,choices,target,next,map,sites,dist,wall,clear,sight,game,join,act,tick,flow,key,W,H,EXIT,JAIL}
+return {needsPartner,capsules,prisoners,inReach,canWalk,pods,OPEN,active,choices,target,next,map,sites,dist,wall,clear,sight,game,join,act,tick,flow,key,W,H,EXIT,JAIL}
 })();if(typeof module!=='undefined')module.exports=Lab
 
 

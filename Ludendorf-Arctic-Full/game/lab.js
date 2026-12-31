@@ -93,16 +93,17 @@ floorMat.uniforms.tints.value[i].copy(p.color).multiplyScalar(p.intensity/18)}
 floorMat.uniforms.clock.value=t;floorMat.uniforms.lightAt.value.copy(beacon.position);cam.getWorldDirection(floorMat.uniforms.focus.value)
 for(const cell of capsuleDoors){
  const occupant=Object.values(g.players).find(q=>q.slot===cell.slot)
- const locked=occupant?.state==='held'
- const label=locked?('SOS  /  '+occupant.num):''
+ const frozen=!!occupant?.frozen,locked=occupant?.state==='held'||frozen
+ const label=locked?((frozen?'ICE  /  ':'SOS  /  ')+occupant.num):''
  if(cell.label!==label){
   cell.label=label
-  cell.safetyGlass.color.setHex(locked?0xbe1728:0x6797a1)
-  cell.safetyGlass.opacity=locked?.27:.14
-  cell.strip.color.setHex(locked?0xff2518:0x97e3eb)
+  cell.safetyGlass.color.setHex(frozen?0x76dfff:locked?0xbe1728:0x6797a1)
+  cell.safetyGlass.opacity=frozen?.6:locked?.27:.14
+  cell.strip.color.setHex(frozen?0x55eeff:locked?0xff2518:0x97e3eb)
+  cell.lamp.material.color.setHex(frozen?0x47e6ff:0xff190f)
   if(locked){
    const map=cell.screen.material.map,ctx=map.image.getContext('2d')
-   ctx.fillStyle='#460713';ctx.fillRect(0,0,512,128)
+   ctx.fillStyle=frozen?'#053549':'#460713';ctx.fillRect(0,0,512,128)
    ctx.fillStyle='#ffdfd2';ctx.fillText(label,256,94,480);map.needsUpdate=true
   }
  }

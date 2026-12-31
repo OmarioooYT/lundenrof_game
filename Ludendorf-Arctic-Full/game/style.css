@@ -211,3 +211,49 @@ progress{appearance:none;width:100%;height:8px;accent-color:#63d5c6}progress::-w
  #matchSlots{grid-column:2;grid-row:2/4;margin:0}
  .matchStatus{padding:.5em}
 }
+
+/* Confidential capsule brief and laboratory controls */
+#assignment{position:absolute;inset:46% auto auto 50%;transform:translate(-50%,-50%);width:min(440px,88vw);padding:1.05em 1.3em;text-align:center;direction:rtl;border:1px solid #6aa3a785;border-top:2px solid #7ee9ed;background:linear-gradient(120deg,#09242bf5,#03080bf2);box-shadow:0 14px 50px #000b;pointer-events:none;font-size:clamp(14px,2.1vh,20px)}
+#assignment b{font-size:1.5em;color:#9be9e9}
+#assignment p{color:#e1dad0;margin:.4em 0 0}
+#assignment small{font:700 .8em monospace;letter-spacing:.2em;color:#b6cdd1;margin-bottom:.4em}
+#assignment.redAlert{background:linear-gradient(120deg,#380711f5,#0c0709f5);border-color:#a22a3a;border-top-color:#fd5359}
+#assignment.redAlert b{color:#ff7277}
+#blueprint button.special{border-color:#f67647;color:#ffd8b1;background:#391b13}
+#blueprint button.freeze{border-color:#60c4e4;color:#c5f7ff;background:#09242c}
+#blueprint button.special.active{box-shadow:inset 0 0 0 1px #ffd57a}
+#panel.genePanel{width:min(490px,94vw);padding:1em;font-size:clamp(14px,2vh,19px)}
+#geneTime{color:#ff8778;font-variant-numeric:tabular-nums}
+#geneHint{margin:.65em auto;min-height:2.6em}
+#geneBoard{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:.7em auto;width:100%}
+#geneBoard button{display:grid;place-items:center;min-width:0;padding:0;margin:0;min-height:clamp(48px,8vh,74px);font:bold 1.5em monospace;background:#0b181e;color:#b6d9dc;border:1px solid #41616a}
+#geneBoard button:disabled{opacity:.55}
+#geneBoard button.lit,#geneBoard button:active{background:#8b1224;color:white;border-color:#ff787d;box-shadow:inset 0 0 14px #ff3a4b99;opacity:1}
+#geneBoard.repair{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+#geneBoard b{color:#ff9989;font:bold 1.55em monospace;padding-bottom:.4em}
+#geneBoard .confirm{grid-column:1/-1;background:#10363a;color:#b2faff;min-height:44px;font:inherit}
+@media(max-height:500px) and (orientation:landscape){
+ #panel.genePanel[open]{display:grid;grid-template-columns:41% minmax(0,1fr);gap:4px 16px;width:min(760px,95vw);align-items:center;font-size:14px}
+ .genePanel header{display:none}
+ #geneBoard{grid-column:2;grid-row:1/5}
+ #assignment{font-size:12px;max-width:49%;top:45%;padding:.6em}
+ #assignment small{display:none}
+}
+
+/* Team decision via the observation terminal and radio */
+#hud #radio #voteToggle{display:block;min-height:40px;padding:.5em .9em;color:#fff0ca;border:1px solid #ff7d48;background:#6e1c12;box-shadow:0 0 16px #bf382c52}
+#panel.votePanel{border-color:#804439;border-top:2px solid #ff764a;max-height:92dvh;overflow:auto;font-size:clamp(14px,2vh,19px)}
+#suspects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em;margin:.8em 0}
+#suspects button,#suspect{direction:ltr;overflow-wrap:anywhere;letter-spacing:normal}
+#suspects button{padding:.65em .2em;font-size:.88em}
+#voteTally{color:#ffcd8f;background:#0b1519;padding:.7em}
+#voteNote{color:#a5e3d9;margin:.5em 0}
+#voteActions{display:flex;gap:.5em;margin:.65em 0}
+#voteActions button{padding:.65em .2em}
+#geneBoard.repair button{font-size:1.85em}
+@media(max-height:510px) and (orientation:landscape){
+ #panel.votePanel{width:min(620px,93vw);font-size:14px}
+ #panel.votePanel header{display:none}
+ #suspects{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #panel.votePanel p,#voteActions{margin:.35em 0}
+}

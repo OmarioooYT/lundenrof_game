@@ -2,11 +2,13 @@ let rescueLock=null
 const trialTitles=['ذاكرة الإشارات','توصيل الأسلاك','قفل دوّار','فصل العدوى','بصمة العيّنات','ضغط الخزان','فك التشويش','توازن الطاقة','ممر الليزر','تسلسل الجينات']
 function use(){
 if(!started||panel.open||!near||g.t<Lab.OPEN||g.players[id].state!=='free')return
+if(near.kind)return Experiment.open(near)
+if(near.i===Lab.EXIT&&Experiment.agent)return
 let i=near.i
 const capsule=i===Lab.JAIL?near:null
 if(capsule&&!Lab.inReach(g.players[id],capsule))return
 rescueLock=capsule
-if(g.done===1&&i!==Lab.JAIL&&g.last===id&&Object.values(g.players).filter(q=>q.connected!==false&&q.state==="free").length>1)return
+if(i!==Lab.JAIL&&Lab.needsPartner(g,id))return
 if(i===Lab.EXIT){send({type:'use',i});return}
 send({type:"move",x:g.players[id].x,z:g.players[id].z,yaw,running:false});quiz=i
 let mode=i===Lab.JAIL?2:g.order[i],ended=false

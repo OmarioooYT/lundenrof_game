@@ -5,7 +5,7 @@ let id='solo',g,ws,code,started=false,keys={},yaw=0,pitch=0,joy=[0,0],audioCtx,n
 function save(){localStorage.ldSettings=JSON.stringify({person,volume,quality,sens,cinematic,showFPS})}
 function modal(title,html,cls=''){document.exitPointerLock?.();resetControls();panel.scrollTop=0;panel.className=cls;panel.innerHTML='<header>L U D E N D O R F</header><h2>'+title+'</h2>'+html;if(!panel.open)panel.showModal()}
 const back='<button onclick="closeUI()">رجوع</button>',leave='<button onclick="home()">القائمة الرئيسية</button>'
-function closeUI(){quiz=-1;rescueLock=null;panel.close();if(started)lock()}
+function closeUI(){quiz=-1;rescueLock=null;Experiment.cancel();panel.close();if(started)lock()}
 panel.oncancel=e=>{e.preventDefault();if(!ws&&!started&&!g?.end&&g?.players[id]?.state!=='out'||started&&!g.end&&g.players[id].state!=='out')closeUI()}
 function settings(){
 modal('الإعدادات',`<label>الصوت<input type="range" min="0" max="1" step=".05" value="${volume}" oninput="volume=+this.value;level(pa,volume);save()"></label>
@@ -120,12 +120,19 @@ let dt=(now-prev)/1000;prev=now
 if(!ws)Lab.tick(g,dt);if(panel.open||!chart.hidden){g.players[id].running=false;energy=Math.min(100,energy+dt*7)}
 dt=Math.min(.08,dt)
 let p=g.players[id],t=g.t,ps=Object.values(g.players),held=ps.filter(q=>q.state==='held'),out=ps.filter(q=>q.state==='out')
-if(g.end||p.state==='out'){
+if(g.end||p.state==='out'||p.frozen){
  sessionStorage.removeItem('ldSession');chart.hidden=true;score.pause();pa.pause()
  let escaped=p.state==='out'
+ if(p.frozen||Experiment.agent&&g.end){
+  started=false;closing=true;resetControls();$('hud').hidden=true
+  const title=p.frozen?'تم تجميدك نهائيًا':g.strain.agentWon?'نجحت تجربة لودندورف':'هرب أحد الناجين'
+  modal(title,p.frozen?'<p>الفريق صوّت على تجميدك. كبسولتك اتقفلت لباقي الجولة.</p>'+leave:'<p>'+(g.strain.agentWon?'محدش قدر يهرب من المختبر.':'فشلت مهمتك في منع الهروب.')+'</p><strong>'+g.strain.attacks+'</strong><p>عمليات تخريب ناجحة</p>'+leave)
+  return
+ }
  const results=()=>{
   const players=Object.values(g.players),survivors=players.filter(q=>q.state==='out')
   modal(escaped?'نجحت في الهروب':t>=900?'منتصف الليل · بدأت التجارب':'تم احتجاز الفريق','<p>الناجون حتى الآن · '+survivors.length+' / '+players.length+'</p>'+(ws?'<p>مهامك · '+p.tasks+' | إنقاذ · '+p.rescues+'</p>':'')+leave)
+  if(g.strain?.exposed){let note=document.createElement('p'),q=g.players[g.strain.exposed];note.textContent='الخاين · '+q.name+' #'+q.num;panel.insertBefore(note,panel.lastChild)}
  }
  if(!escaped){fx(69,1.7,.35);results();return}
  closing=true;started=false;quiz=-1;resetControls()
@@ -134,6 +141,7 @@ if(g.end||p.state==='out'){
  try{rescueSequence(p,results)}catch(err){console.error(err);$('rescue')?.remove();results()}
  return
 }
+Experiment.update(p)
 const cells=Lab.prisoners(g),trapped=p.state==='held'
 if(quiz>=0){
  const valid=quiz===Lab.JAIL
@@ -141,7 +149,7 @@ if(quiz>=0){
   :Lab.dist(p,Lab.sites[quiz])<=3.65&&p.state==='free'&&Lab.active(g,quiz)
  if(!valid||t>=900)closeUI()
 }
-if(g.finished.includes(pin)||pin>=Lab.JAIL&&!cells.some(c=>c.pin===pin))pin=-1
+if(g.finished.includes(pin)||pin>=Lab.JAIL&&pin<Experiment.base&&!cells.some(c=>c.pin===pin))pin=-1
 if(trapped&&lastState!=='held'){
  resetControls();yaw=0;pitch=0
  if(!chart.hidden)toggleMap()
@@ -166,11 +174,11 @@ if(Lab.canWalk(g,p,x,p.z))p.x=x;if(Lab.canWalk(g,p,p.x,z))p.z=z
 p.running=!!run&&walk>.1
 if(now-lastSent>45){send({type:'move',x:p.x,z:p.z,yaw,pitch,running:p.running});lastSent=now}
 if(walk&&now>step){step=now+(run?233:380);fx(112,.15,.1)}}
-$('energy').value=energy;let target=Lab.target(g,p,pin),d=Lab.dist(p,target)
+$('energy').value=energy;let target=Experiment.goal(p),d=Lab.dist(p,target)
 const byRange=cells.sort((a,b)=>Lab.dist(a,p)-Lab.dist(b,p))
 const selected=cells.find(c=>c.pin===pin)
 const rescue=selected||byRange[0]
-near=trapped?null:Lab.inReach(p,selected)?selected:byRange.find(c=>Lab.inReach(p,c))||Lab.choices(g).find(s=>Lab.dist(p,s)<3.6&&Lab.sight(p,s))||null
+near=trapped?null:Lab.inReach(p,selected)?selected:byRange.find(c=>Lab.inReach(p,c))||Experiment.targets().concat(Lab.choices(g)).find(s=>Lab.dist(p,s)<3.6&&Lab.sight(p,s))||null
 let waypoint=Lab.next(p,target),angle=Math.atan2(waypoint.x-p.x,p.z-waypoint.z)+yaw,arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
 document.getElementById('clock').textContent='23:'+Math.min(59,45+Math.floor(t/60))+'  •  '+p.num;let sec=Math.max(0,Math.ceil(900-t))
 $('time').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')
@@ -183,7 +191,7 @@ else if(rescue){
  rescueLine='كبسولة '+rescue.num+' · '+Math.ceil(Lab.dist(p,rescue))+' م '+pointer+' · '+held.length+' محتجز'
 }
 $('team').textContent=rescueLine||((g.noise>0&&g.noise>t-5?'إنذار!  • ':t>=600||g.done>=8?'طوارئ • ':t>=38?'دورية نشطة • ':'')+'مهام '+g.done+' / 10 · بطاقات '+g.finished.filter(i=>i===7||i===8).length+' / 2')
-$('prompt').textContent=closed?(t<10?'نداء إلى كل اللي شغالين في المختبر…\nربع ساعة بس وهنبدأ التجارب على الدفعة الجديدة.':mobile?'اسحب للنظر · العصا للحركة':'WASD للحركة · Shift للركض · E للتفاعل'):trapped?(mobile?'اضغط إنقاذ عشان تنادي فريقك':'اضغط R عشان تنادي فريقك'):near?(g.done===1&&near.i!==Lab.JAIL&&g.last===id&&ps.filter(q=>q.state==="free").length>1?'خلي زميلك يبدأ أول مهمة بعد المولّد':(mobile?'تفاعل':'[ E ]')+'  '+(near.i===Lab.JAIL?near.title:near.i===Lab.EXIT?'اهرب الآن':near.title)):t<17?(mobile?'حرّك العصا للمشي · اسحب الشاشة للنظر':'اتبع السهم للمولّد · M للخريطة'):g.done===1&&pin<0?(mobile?'اختار مهمة من الخريطة':'اختار مهمة من الخريطة · M'):''
+$('prompt').textContent=closed?(t<10?'نداء إلى كل اللي شغالين في المختبر…\nربع ساعة بس وهنبدأ التجارب على الدفعة الجديدة.':mobile?'اسحب للنظر · العصا للحركة':'WASD للحركة · Shift للركض · E للتفاعل'):trapped?(mobile?'اضغط إنقاذ عشان تنادي فريقك':'اضغط R عشان تنادي فريقك'):near?(near.i!==Lab.JAIL&&Lab.needsPartner(g,id)?'خلي زميلك يبدأ أول مهمة بعد المولّد':(mobile?'تفاعل':'[ E ]')+'  '+(near.i===Lab.JAIL?near.title:near.i===Lab.EXIT?'اهرب الآن':near.title)):t<17?(mobile?'حرّك العصا للمشي · اسحب الشاشة للنظر':'اتبع السهم للمولّد · M للخريطة'):g.done===1&&pin<0?(mobile?'اختار مهمة من الخريطة':'اختار مهمة من الخريطة · M'):''
 if(!trapped&&!near&&rescue&&pin<0&&!(p.safe>t))$('prompt').textContent='حدّد كبسولة صاحبك على الخريطة'
 if(mobile){
  $('touch').hidden=closed||p.state!=='free'||!chart.hidden
@@ -199,8 +207,10 @@ let mir=t>95&&t%83<2.2;haunt(t,p,yaw,mir)
 if(mir&&now>hall){hall=now+3000;fx(1430,1.8,.08,Math.sin(t));fx(79,1.3,.28,-.7)}
 $('mirage').style.background='radial-gradient(ellipse,transparent 33%,rgba('+Math.round(160*risk)+',0,0,.78))'
 renderer.domElement.style.filter=mir?'grayscale(1) contrast(1.42) blur(1.3px)':'none'
-teamInfo(p);if(!chart.hidden&&now-lastMapFrame>90){drawMap();lastMapFrame=now}draw(g,p,yaw+(mir?Math.sin(t*24)*.035:0),pitch+(closed?-.1+.035*Math.sin(t):0),Math.sin(t*(run?22:14))*walk*(cinematic?.025:0),dt)
+Experiment.status();teamInfo(p);if(!chart.hidden&&now-lastMapFrame>90){drawMap();lastMapFrame=now}draw(g,p,yaw+(mir?Math.sin(t*24)*.035:0),pitch+(closed?-.1+.035*Math.sin(t):0),Math.sin(t*(run?22:14))*walk*(cinematic?.025:0),dt)
 requestAnimationFrame(frame)}
+
+
 
 
 

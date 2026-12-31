@@ -10,7 +10,7 @@ function playMenu(){
  ${onServer?'<button id="search" class="red" onclick="connect(false,null,true)">بحث عن لاعبين <span>٢ – ٨</span></button>':''}
  <button class="${onServer?'':'red'}" onclick="solo()">ابدأ تجربة فردية</button>
  ${onServer?`<button onclick="connect()">إنشاء غرفة خاصة</button><div class="joinBox"><input id="room" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="رمز الغرفة" maxlength="6" dir="ltr"><button id="join" onclick="connect(true)">انضمام</button></div><small>٢ إلى ٨ لاعبين · شارك رابط الغرفة مع أصحابك</small>`:`<small>اللعب الجماعي غير متاح حاليًا. تقدر تبدأ تجربة فردية.</small>`}
- <small id="error"></small>`+back)
+ ${onServer?'<small>من ٣ لاعبين فيه خاين سرّي وسط الفريق</small>':''}<small id="error"></small>`+back)
  if($('room')){$('room').value=invited().slice(0,6);$('room').onkeydown=e=>{if(e.key==='Enter')connect(true)}}}
 function home(){
  closing=true
@@ -144,6 +144,7 @@ function connect(join=false,restore=null,search=false){
  if(v.publicMatch){$('network').hidden=true;return}
  $('network').hidden=true;if(!started)lobby(v.addresses||[])
  return}
+ if(v.assignment||v.labReply){Experiment.receive(v);return}
  if(!v.g)return
  let old=g?.players[id];g=v.g;cloud=v.cloud;lastSeen=performance.now()
  if(search&&g.run&&pending){recovery=pending;sessionStorage.ldSession=JSON.stringify(recovery);pending=null}
@@ -157,7 +158,7 @@ function teamInfo(p){
  if(!ws)return
  $('radio').hidden=false
  let others=Object.values(g.players).filter(q=>q.id!==p.id)
- $('squad').textContent=others.map(q=>q.name+' · '+(!q.connected?'غير متصل':q.state==='out'?'نجا':q.state==='held'?'كبسولة '+q.num:Math.round(Lab.dist(q,p))+' م')).join('   |   ')
+ $('squad').textContent=others.map(q=>(g.strain?'#'+q.num+' ':'')+q.name+' · '+(q.frozen?'مجمّد':!q.connected?'غير متصل':q.state==='out'?'نجا':q.state==='held'?'كبسولة '+q.num:Math.round(Lab.dist(q,p))+' م')).join('   |   ')
  let c=g.call
  if(c&&c.until>g.t&&g.players[c.who]){
  let angle=Math.atan2(c.x-p.x,p.z-c.z)+yaw

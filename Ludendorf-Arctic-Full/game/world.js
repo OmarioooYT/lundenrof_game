@@ -188,7 +188,9 @@ for(let u of [-1,1])tube([[x+u*1.7,3.98,z+.5],[x+u*2,3.16,z+.87],[x+u*1.99,2.64,
 
 for(let {geo,m,items} of batches.values()){let group=new T.InstancedMesh(geo,m,items.length);items.forEach((o,i)=>{o.updateMatrix();group.setMatrixAt(i,o.matrix)});group.receiveShadow=true;group.castShadow=geo===cube&&m.isMeshStandardMaterial;scene.add(group)}
 let points=new T.BufferGeometry();points.setAttribute('position',new T.Float32BufferAttribute(Array.from({length:9000},(_,i)=>Math.random()*[192,4,144][i%3]),3));dust=new T.Points(points,new T.PointsMaterial({size:.024,color:0x9acddd,transparent:true,opacity:.45}));scene.add(dust)
-Visual.bake();Visibility.prepare();window.makeActor=(p,guard)=>{let o=subject(p,guard);o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true}});o.shade=puddle(0,0,2.2,1.7);scene.add(o);return o}
+Visual.bake();Visibility.prepare();window.makeActor=(p,guard)=>{let o=subject(p,guard);o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true}})
+if(!guard&&g.strain)o.badge=label('#'+p.num,0,2.1,0,1.05,.265,'#d1f8f9')
+o.shade=puddle(0,0,2.2,1.7);scene.add(o);return o}
 }
 function resize(){if(!renderer)return;renderer.shadowMap.enabled=quality;renderer.setPixelRatio(Math.min(devicePixelRatio,quality?1.65:1,mobile?Math.sqrt((quality?1200000:480000)/(innerWidth*innerHeight)):Infinity));renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=mobile?Math.min(99,Math.max(73,73/Math.sqrt(cam.aspect))):73;cam.updateProjectionMatrix();Film.resize();if(reflector)reflector.setSize(Math.min(960,Math.ceil(innerWidth*.6)),Math.min(640,Math.ceil(innerHeight*.6)));if(floorMat)floorMat.uniforms.hq.value=quality}
 addEventListener('resize',resize)
@@ -196,17 +198,26 @@ function draw(g,me,yaw,pitch,bob,dt){
 Visibility.update(me);Visual.update(me,g.t);let carrying=Activity.sync(g,me,dt)
 let t=g.t,alarm=t>=600||g.done>=8?.5+.5*Math.sin(t*5):0
 hand.visible=t>=Lab.OPEN&&me.state==='free';hand.position.set(.229+bob*.32,-.216+bob*.46+Math.sin(t*2)*.003,-.388);hand.rotation.set(.18,-.23,.02)
-let aim=Lab.target(g,me,pin);beacon.position.set(aim.x,2.68,aim.z+1.29);beacon.intensity=8+3*Math.sin(t*4)
+let aim=Experiment.goal(me);beacon.position.set(aim.x,2.68,aim.z+1.29);beacon.intensity=8+3*Math.sin(t*4)
 let hunter=g.guards.filter(a=>a.recoverUntil<t).sort((a,b)=>Lab.dist(a,me)-Lab.dist(b,me))[0]
 threatLight.intensity=hunter&&Lab.dist(hunter,me)<16?11:0
 if(hunter)threatLight.position.set(hunter.x,2.15,hunter.z)
 cam.position.set(me.x,1.61+bob,me.z);cam.rotation.set(pitch,yaw,bob*.2,'YXZ')
 ambient.color.setRGB(.45+alarm,.72-alarm*.48,.88-alarm*.6);ambient.intensity=(g.done?.88:.65)*(Math.sin(t*3.7)>.94?.52:1);torch.intensity=t<Lab.OPEN||me.state==='held'?3:ghost?.visible?4:39+2*Math.sin(t*21)
 floorMat.uniforms.alert.value=alarm;dust.position.y=.26*Math.sin(t)
-panels.forEach((o,i)=>o.material=Lab.active(g,i)? (o.on??=new T.MeshBasicMaterial({color:0x47fff2})):(o.off??=new T.MeshBasicMaterial({color:g.finished.includes(i)?0x105049:0xff1425})))
-for(let o of Object.values(actors)){o.visible=false;o.shade.visible=false}
-function show(p,k,guard){let o=actors[k]??=makeActor(p,guard);o.visible=Lab.dist(p,me)<36&&Visibility.canSee(p);o.shade.visible=o.visible;o.head.rotation.z=guard?.085*Math.sin(t*2.6):0;o.head.rotation.x=guard?.16+.08*Math.cos(t*4):0;o.position.set(p.x,0,p.z);o.shade.position.set(p.x,.01,p.z);o.rotation.y=guard?p.yaw:p.yaw+Math.PI
-if(p.state==='held'){o.head.rotation.x=.38;o.head.rotation.z=-.09}
+panels.forEach((o,i)=>{
+ if(g.strain?.damage===i){o.material=o.fault??=new T.MeshBasicMaterial();o.material.color.setHex(Math.sin(t*9)>0?0xff2200:0xffb825)}
+ else if(Lab.active(g,i)||i===Lab.JAIL&&Experiment.canPropose())o.material=o.on??=new T.MeshBasicMaterial({color:0x47fff2})
+ else if(g.finished.includes(i))o.material=o.done??=new T.MeshBasicMaterial({color:0x105049})
+ else o.material=o.off??=new T.MeshBasicMaterial({color:0xff1425})
+})
+for(let o of Object.values(actors)){o.visible=false;o.shade.visible=false;if(o.badge)o.badge.visible=false}
+function show(p,k,guard){let o=actors[k]??=makeActor(p,guard);o.visible=Lab.dist(p,me)<36&&(guard||Lab.dist(p,me)>.42)&&Visibility.canSee(p);o.shade.visible=o.visible;o.head.rotation.z=guard?.085*Math.sin(t*2.6):0;o.head.rotation.x=guard?.16+.08*Math.cos(t*4):0;o.position.set(p.x,0,p.z);o.shade.position.set(p.x,.01,p.z);o.rotation.y=guard?p.yaw:p.yaw+Math.PI
+if(p.state==='held'||p.frozen){o.head.rotation.x=.38;o.head.rotation.z=-.09}
+if(o.badge){
+ o.badge.visible=o.visible&&p.state==='free'&&Lab.dist(me,p)<8&&Lab.sight(me,p,.1)
+ if(o.badge.visible){o.badge.position.set(p.x,2.1,p.z);o.badge.quaternion.copy(cam.quaternion)}
+}
 if(guard){
  o.limbs.forEach((l,i)=>l.rotation.x=(p.recoverUntil>t?0:Math.sin(t*(p.chase?12:8)))*[1,-1,-1,1][i]*.44)
  return
@@ -228,8 +239,9 @@ for(let side=0;side<2;side++){
 rig.elbow.rotation.x=rig.armBend.rotation.x=-.17-(p.running?.68:.11)*rig.blend
 o.position.y=-.034*swing*swing
 }
-for(let p of Object.values(g.players))if(p.connected!==false&&p.id!==me.id&&p.state!=='out'&&p.state!=='left')show(p,p.id,false)
+for(let p of Object.values(g.players))if(p.id!==me.id&&(p.frozen||p.connected!==false&&p.state!=='out'&&p.state!=='left'))show(p,p.id,false)
 g.guards.forEach((p,i)=>show(p,'g'+i,true))
 Activity.apply(me,dt,t,me.running,bob);illuminate(me,t,yaw,pitch,bob);if(carrying)hand.position.y-=.065;Film.render(t,dt)
 }
+
 

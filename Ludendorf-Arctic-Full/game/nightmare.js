@@ -116,27 +116,38 @@ const Nightmare=(()=>{
   }
   scene.add(body);body.visible=false;return body
  }
- const kinds=['rush','spider','swarm','claws','eye']
+ const kinds=['rush','spider','swarm','claws','eye','maw','veil','warden']
  const clips={
   rush:[0,2.69,.73,1],claws:[2.96,2.44,.92,.81],swarm:[5.98,1.06,1.08,.81],
   spider:[7.04,2.42,.85,.83],eye:[11.94,1.89,.83,.92],
   breathing:[14.93,2.82,.53,.93],laugh:[18.08,3.15,.49,.91],
   chain:[3.61,1.58,2.1,.74],growl:[12.37,1.34,.19,.62]
  }
+ const echoes={
+  rap:[.74,1.99,.66,1],boots:[4.5,2.35,.57,.74],veil:[8.94,3.21,.68,.88],
+  scuttle:[14.07,4.99,.54,1],maw:[20.85,4.46,.7,1],warden:[4.52,1.86,.94,.61],
+  hear:[26.88,1.77,1.58,.99],behind:[29.81,2.08,1.71,.97],
+  beside:[32.62,2.38,1.33,.95],lights:[35.76,1.76,.8,.99],open:[38.44,2.65,.82,.96],
+  seen:[42.15,1.81,1.12,.97],steps:[44.86,2.24,.9,.97]
+ }
+ const whispers=['hear','behind','beside','lights','open','seen','steps']
+ const pick=list=>list[Math.floor(Math.random()*list.length)]
+ let extra,armed,station,whisperAt,completed,impactAt=-100,trialYaw
  let buffer,loading,nextAmbient,lastClip,previous,deck=[],props=false
  const playing=new Set()
  function loadAudio(){
   if(loading)return
-  loading=fetch('terror.mp3').then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()})
-   .then(data=>audioCtx.decodeAudioData(data)).then(b=>buffer=b).catch(()=>{loading=null})
+  const get=name=>fetch(name+'.mp3').then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()}).then(data=>audioCtx.decodeAudioData(data))
+  loading=Promise.allSettled([get('terror').then(b=>buffer=b),get('echoes').then(b=>extra=b)]).then(()=>{if(!extra||!buffer)loading=null})
  }
  function clip(kind,pan,level=1){
   const a=audioCtx
-  if(!buffer||!volume||a.state!=='running')return
-  const [at,length,strength,pitch]=clips[kind],now=a.currentTime
+  const track=echoes[kind]?extra:buffer
+  if(!track||!volume||a.state!=='running')return
+  const [at,length,strength,pitch]=echoes[kind]||clips[kind],now=a.currentTime
   const src=a.createBufferSource(),gain=a.createGain(),stereo=a.createStereoPanner()
   const rate=pitch*(.95+Math.random()*.1),end=now+length/rate
-  src.buffer=buffer;src.playbackRate.value=rate
+  src.buffer=track;src.playbackRate.value=rate
   const target=volume*level*strength
   gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(target,now+.012)
   gain.gain.setValueAtTime(target,end-.28);gain.gain.linearRampToValueAtTime(0,end)
@@ -157,7 +168,8 @@ const Nightmare=(()=>{
   ghost=shadow()
   if(scares){mask=specimen();Frights.init();props=true}
   nextAmbient=Math.max(g.t+3,13)
-  next=Math.max(g.t+9,18+Math.random()*5)
+  completed=progress(g.players[id])
+  next=Math.max(g.t+6,16+Math.random()*29)
  }
  // Non-musical effects: filtered air, scraping metal and a low impact.
  function hiss(from,to,duration,pan,amount){
@@ -179,7 +191,7 @@ const Nightmare=(()=>{
   source.start(now);source.stop(now+duration)
  }
  function stop(interrupt=true){
-  if(interrupt)silence()
+  if(interrupt){silence();armed=null;station=null}
   if(episode)Frights.hide()
   if(ghost)ghost.visible=false
   if(mask)mask.visible=false
@@ -201,26 +213,63 @@ const Nightmare=(()=>{
    else{ghost.position.set(pos.x,0,pos.z);ghost.rotation.y=yaw;ghost.visible=true}
   }
   if(kinds.includes(kind)&&!props){mask=specimen();Frights.init();props=true}
-  episode={kind,side,age:0,beat:0}
+  // Vary the first visible frame and sound independently. Some never make a sound.
+  const instant=kinds.includes(kind)
+  episode={kind,side,age:instant ? .437+Math.random()*.162 : 0,beat:0,
+   soundAt:pick([0,0,.09,.19,.29,Infinity]),elapsed:0}
   if(sounds)sounds.gain.value=1
   if(kind==='knock')fx(106,.32,.16,side*.85)
-  else hiss(620,2450,.88,side*.78,kind==='rush'?.16:.09)
+  else if(kind==='watch'&&Math.random()<.35)hiss(620,2450,.88,side*.78,.09)
+ }
+ function progress(p){return ws?(p.tasks||0)+(p.rescues||0):g.done}
+ function ambientSound(pool,level){
+  lastClip=pick(pool.filter(k=>k!==lastClip))
+  clip(lastClip,Math.random()<.5?-.79:.79,level)
+ }
+ function afterTask(){
+  if(!scares||!started||g.end)return
+  const t=g.t
+  armed=Math.random()<.76?{yaw:trialYaw??yaw,angle:.51+Math.random()*1.14,until:t+7+Math.random()*8}:null
+  next=t+10+Math.random()*26
+  nextAmbient=t+5+Math.random()*9
+  if(Math.random()<.29)ambientSound(['rap','steps','chain','breathing','beside'],.77)
  }
  function update(t,p,yaw,dt,risk){
-  const blocked=p.state!=='free'||p.safe>t||panel.open||!chart.hidden||document.hidden||g.end||g.strain?.ballot
-  if(blocked||risk>.74){
-   stop();next=Math.max(next,t+4);nextAmbient=Math.max(nextAmbient,t+2);return
+  const value=progress(p)
+  if(value>completed)afterTask()
+  completed=value
+  const blocked=p.state!=='free'||p.safe>t||!chart.hidden||document.hidden||g.end||g.strain?.ballot||risk>.74
+  const board=panel.open&&($('board')||$('geneBoard'))
+  if(!blocked&&board&&scares){
+   if(station!==board){
+    stop();station=board;trialYaw=yaw
+    whisperAt=t+.72+Math.random()*2.4
+   }
+   if(t>=whisperAt){
+    ambientSound(Math.random()<.62?whispers:['boots','scuttle','rap','chain','breathing','laugh'],.82)
+    whisperAt=t+5+Math.random()*6
+   }
+   return
   }
-  if(!episode&&t>=next){
+  if(blocked||panel.open){
+   stop();trialYaw=null;next=Math.max(next,t+4);nextAmbient=Math.max(nextAmbient,t+2);return
+  }
+  if(station){station=null;next=Math.max(next,t+5);nextAmbient=Math.max(nextAmbient,t+4)}
+  if(!station&&!panel.open&&!armed)trialYaw=null
+  if(armed&&(!scares||t>armed.until))armed=null
+  const turned=armed&&Math.abs(Math.atan2(Math.sin(yaw-armed.yaw),Math.cos(yaw-armed.yaw)))>=armed.angle
+  if(!episode&&(turned||!armed&&t>=next)&&t-impactAt>5){
+   if(turned)silence()
+   armed=null;impactAt=t
    start(scares?draw():Math.random()<.5?'watch':'knock',p,yaw)
-   next=t+29+Math.random()*20
-   nextAmbient=t+7+Math.random()*5
-  }else if(!episode&&t>=nextAmbient&&t<next-4){
-   const pool=['breathing','chain','laugh','growl','knock','watch'].filter(v=>v!==lastClip)
-   lastClip=pool[Math.floor(Math.random()*pool.length)]
-   if(clips[lastClip])clip(lastClip,Math.random()>.5?.84:-.84,scares?1:.5)
+   next=t+16+Math.random()*46
+   nextAmbient=t+5+Math.random()*11
+  }else if(!episode&&!armed&&t>=nextAmbient){
+   const pool=['breathing','chain','laugh','growl','knock','watch','boots','scuttle','rap',...whispers].filter(v=>v!==lastClip)
+   lastClip=pick(pool)
+   if(clips[lastClip]||echoes[lastClip])clip(lastClip,Math.random()>.5?.84:-.84,scares ? .96 : .45)
    else start(lastClip,p,yaw)
-   nextAmbient=t+8+Math.random()*7
+   nextAmbient=t+6+Math.random()*13
   }
   if(!episode)return
   const e=episode,u=e.age+=dt,s=e.side
@@ -238,14 +287,15 @@ const Nightmare=(()=>{
   }else{
    const lunge=smooth((u-.44)/.19),retreat=smooth((u-.87)/.15)
    darkness=.83*smooth(u/.48)*(1-smooth((u-.96)/.28))
-   if(u>.46&&!e.beat){
+   e.elapsed+=dt
+   if(e.elapsed>=e.soundAt&&!e.beat){
     const i=kinds.indexOf(e.kind)
     e.beat++;clip(e.kind,s*.22)
-    fx([119,172,84,62,96][i],.53,.24)
-    hiss([1600,3900,930,2300,410][i],240,.74,s*.14,buffer?.23:.53)
+    fx([119,172,84,62,96,76,161,98][i],.53,.24)
+    hiss([1600,3900,930,2300,410,610,2850,1250][i],240,.74,s*.14,buffer?.23:.53)
     if(e.kind==='spider')hiss(5700,1700,.48,-s*.3,.28)
    }
-   if(e.kind==='swarm'&&u>.45+e.beat*.089&&e.beat<7){
+   if(e.kind==='swarm'&&e.beat&&u>.45+e.beat*.089&&e.beat<7){
     hiss(1750,210,.21,e.beat%2?.81:-.81,.43);e.beat++
    }
    const visible=u>.43&&u<1.02
@@ -259,5 +309,5 @@ const Nightmare=(()=>{
    if(u>1.25)stop(false)
   }
  }
- return {init,update,stop,loadAudio,get close(){return kinds.includes(episode?.kind)},get darkness(){return darkness},get kind(){return episode?.kind}}
+ return {init,update,stop,loadAudio,afterTask,get close(){return kinds.includes(episode?.kind)},get darkness(){return darkness},get kind(){return episode?.kind}}
 })()

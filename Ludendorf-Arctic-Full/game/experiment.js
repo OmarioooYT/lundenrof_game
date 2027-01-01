@@ -52,7 +52,7 @@ const Experiment=(()=>{
   if(v.assignment){agent=v.assignment==='agent';cool=v.cool;repaired=v.repaired||[];return}
   const data=v.labReply
   if(!trial||!panel.open||!$('geneBoard'))return
-  if(data.success){fx(870,.45,.18);closeUI();return}
+  if(data.success){if(trial.kind!=='freeze')Nightmare.afterTask();fx(870,.45,.18);closeUI();return}
   if(data.message){$('geneHint').textContent=data.message;$('geneBoard').replaceChildren();return}
   if(data.kind===trial.kind&&data.i===trial.i)play(data)
  }

@@ -59,7 +59,7 @@ function unlockAudio(){
  if(!audioCtx){
   audioCtx=new (window.AudioContext||window.webkitAudioContext)()
   if(audioCtx.createMediaElementSource){
-   for(const a of (mobile?[pa,score,$('theme')]:[$('theme')])){
+   for(const a of (mobile?[pa,score,$('theme'),$('storyTrack')]:[$('theme'),$('storyTrack')])){
     const gain=audioCtx.createGain()
     gain.gain.value=0
     a.volume=1
@@ -78,7 +78,10 @@ function prime(){
   a.play().then(()=>{if(!started){a.pause();a.currentTime=0}}).catch(()=>{})
  }
 }
-function solo(){if(!profileReady)return profile(true);prime();g=Lab.soloGame();Lab.join(g,id,person);send({type:'start'});begin()}
+function solo(){if(!profileReady)return profile(true);prime()
+ const rating=readLocal('ldSoloBalance')?.pressure
+ g=Lab.soloGame(Number.isFinite(rating)?Math.max(-1,Math.min(1,rating)):0)
+ Lab.join(g,id,person);send({type:'start'});begin()}
 function lock(){if(!mobile&&renderer&&!document.pointerLockElement)renderer.domElement.requestPointerLock?.()?.catch(()=>{})}
 function begin(){
 Foyer.end()
@@ -200,6 +203,10 @@ if(g.end||p.state==='out'||p.frozen){
  Nightmare.stop()
  sessionStorage.removeItem('ldSession');chart.hidden=true;score.pause();pa.pause()
  let escaped=p.state==='out'
+ if(!ws&&g.route&&!g.rated){
+  g.rated=true
+  remember('ldSoloBalance',{pressure:Lab.nextPressure(g.pressure,escaped)})
+ }
  if(p.frozen||Experiment.agent&&g.end){
   started=false;closing=true;resetControls();$('hud').hidden=true
   const title=p.frozen?'تم تجميدك نهائيًا':g.strain.agentWon?'نجحت تجربة لودندورف':'هرب أحد الناجين'
@@ -274,7 +281,7 @@ else if(rescue){
  const pointer='↑↗→↘↓↙←↖'[(Math.round((Math.atan2(hop.x-p.x,p.z-hop.z)+yaw)*4/Math.PI)%8+8)%8]
  rescueLine='كبسولة '+rescue.num+' · '+Math.ceil(Lab.dist(p,rescue))+' م '+pointer+' · '+held.length+' محتجز'
 }
-$('team').textContent=rescueLine||((g.noise>0&&g.noise>t-5?'إنذار!  • ':t>=600||g.done>=8?'طوارئ • ':t>=38?'دورية نشطة • ':'')+'مهام '+g.done+' / '+(g.route?.length??10)+' · بطاقات '+g.finished.filter(i=>i===7||i===8).length+' / 2')
+$('team').textContent=rescueLine||((g.noise>0&&g.noise>t-5?'إنذار!  • ':Lab.emergency(g)?'طوارئ • ':g.guards.length?'دورية نشطة • ':'')+'مهام '+g.done+' / '+(g.route?.length??10)+' · بطاقات '+g.finished.filter(i=>i===7||i===8).length+' / 2')
 $('prompt').textContent=closed?(t<10?'نداء إلى كل اللي شغالين في المختبر…\nربع ساعة بس وهنبدأ التجارب على الدفعة الجديدة.':mobile?'اسحب للنظر · العصا للحركة':'WASD للحركة · Shift للركض · E للتفاعل'):trapped?(mobile?'اضغط إنقاذ عشان تنادي فريقك':'اضغط R عشان تنادي فريقك'):near?(near.i!==Lab.JAIL&&Lab.needsPartner(g,id)?'خلي زميلك يبدأ أول مهمة بعد المولّد':(mobile?'تفاعل':'[ E ]')+'  '+(near.i===Lab.JAIL?near.title:near.i===Lab.EXIT?'اهرب الآن':near.title)):t<17?(mobile?'حرّك العصا للمشي · اسحب الشاشة للنظر':'اتبع السهم للمولّد · M للخريطة'):g.done===1&&pin<0?(mobile?'اختار مهمة من الخريطة':'اختار مهمة من الخريطة · M'):''
 if(!trapped&&!near&&rescue&&pin<0&&!(p.safe>t))$('prompt').textContent='حدّد كبسولة صاحبك على الخريطة'
 if(mobile){

@@ -197,7 +197,7 @@ addEventListener('resize',resize)
 function draw(g,me,yaw,pitch,bob,dt){
 NetMotion.frame(performance.now())
 Visibility.update(me);Visual.update(me,g.t);let carrying=Activity.sync(g,me,dt)
-let t=g.t,alarm=t>=600||g.done>=8?.5+.5*Math.sin(t*5):0
+let t=g.t,alarm=Lab.emergency(g)?.5+.5*Math.sin(t*5):0
 hand.visible=t>=Lab.OPEN&&me.state==='free';hand.position.set(.229+bob*.32,-.216+bob*.46+Math.sin(t*2)*.003,-.388);hand.rotation.set(.18,-.23,.02)
 let aim=Experiment.goal(me);beacon.position.set(aim.x,2.68,aim.z+1.29);beacon.intensity=8+3*Math.sin(t*4)
 let hunter=g.guards.filter(a=>a.recoverUntil<t).sort((a,b)=>Lab.dist(a,me)-Lab.dist(b,me))[0]

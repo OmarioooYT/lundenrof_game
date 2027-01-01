@@ -48,7 +48,7 @@ function dressPolar(root,joint){
 
 
 
-function subject(p,guard=false,inPod=false){
+function subject(p,guard=false,inPod=false,grime=environment?.grime){
 const root=new T.Group(),mats={},sphere=new T.SphereGeometry(1,20,14),box=new T.BoxGeometry(2,2,2)
 function material(c){return typeof c==='object'?c:mats[c]??=new T.MeshStandardMaterial({color:c,roughness:.73})}
 function put(parent,geometry,x,y,z,a,b,c,col){let o=new T.Mesh(geometry,material(col));o.position.set(x,y,z);o.scale.set(a,b,c);parent.add(o);return o}
@@ -103,7 +103,7 @@ cub(arm,0,-.153,.11,.06,.023,.009,0x87251e)
 }
 cub(root,0,.964,0,.225,.048,.155,black)
 for(let k=-2;k<=2;k++)cub(root,k*.082,.986,.155,.032,.061,.023,trim)
-root.traverse(n=>{if(n.isMesh&&n.material.isMeshStandardMaterial){n.material.map=environment.grime;n.material.bumpMap=environment.grime;n.material.bumpScale=.009}})
+root.traverse(n=>{if(n.isMesh&&n.material.isMeshStandardMaterial){n.material.map=grime;n.material.bumpMap=grime;n.material.bumpScale=.009}})
 root.scale.setScalar(1.115)
 }else{
 for(let u of [-1,1]){
@@ -180,7 +180,7 @@ for(let [key,names] of Object.entries({face:['نحيف','شارب','عريض','�
 let b=document.createElement('button');b.ariaLabel=name;$(key).append(b)
 if(key==='color')b.style.background='#'+colors[i].toString(16).padStart(6,'0');else b.textContent=name
 b.classList.toggle('active',chosen.has(key)&&a[key]===i);b.onclick=()=>{chosen.add(key);a[key]=i;for(let el of $(key).children)el.classList.toggle('active',el===b);update()}})
-$('save').onclick=()=>{if($('save').disabled)return;person=a;profileReady=true;remember('ldCharacter',person);save();Foyer.identity();closeUI();if(required)enterSite()};$('turn').onclick=()=>rot+=Math.PI
+$('save').onclick=()=>{if($('save').disabled)return;person=a;profileReady=true;remember('ldCharacter',person);save();Foyer.identity();closeUI();if(required)Story.play(enterSite)};$('turn').onclick=()=>rot+=Math.PI
 $('zoom').onclick=()=>{zoom=!zoom;$('zoom').textContent=zoom?'الجسم بالكامل':'تقريب الوجه'}
 view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);view.x=e.clientX}
 view.onpointermove=e=>{if(view.hasPointerCapture(e.pointerId)){rot+=(e.clientX-view.x)*.014;view.x=e.clientX}}

@@ -39,29 +39,33 @@ chosen=null});el.side=j}))
 loop(t=>{if(t>deadline){fault();deadline=t+15000;count=0;for(let e of b.children)e.disabled=false}hint.textContent='وصّل الرموز المتطابقة بين العمودين · '+Math.ceil((deadline-t)/1000)+' ث'})
 }else if(mode===2){
 // The visible zone and the hit test use the same bounds.
-const radius=17,goal=capsule?1:2
-let hits=0,target=30,pos=2
+const radius=capsule?13:11,goal=capsule?2:3
+let hits=0,target=25+rand(11),pos=2,misses=0
 b.classList.add('dial')
 b.innerHTML='<div class="track"><i></i><span></span></div>'
 const zone=b.querySelector('i'),needle=b.querySelector('span')
 const inside=()=>Math.abs(pos-target)<=radius
 function draw(){
  zone.style.width=radius*2+'%';zone.style.left=target-radius+'%'
- hint.textContent=(capsule?'ثبّت مرة واحدة في الأخضر لتحرير زميلك':'اضغط تثبيت لما المؤشر يدخل الأخضر')+' · '+hits+' من '+goal
+ hint.textContent=(capsule?'ثبّت مرتين في الأخضر لتحرير زميلك':'اضغط تثبيت لما المؤشر يدخل الأخضر')+' · '+hits+' من '+goal
 }
 const lock=btn('تثبيت',()=>{
  if(!inside()){
-  result.textContent='جرّب تاني لما المؤشر يدخل الأخضر'
+  if(++misses===2){misses=0;fault()}
+  else result.textContent='خلي بالك، غلطة كمان تشغّل الإنذار'
   return
  }
  if(++hits===goal)return pass()
- target=70;draw()
- result.textContent='تمام، باقي مرة واحدة'
+ misses=0
+ lock.classList.remove('lit')
+ target=target<50?65+rand(11):25+rand(11)
+ draw()
+ result.textContent=goal-hits===1?'تمام، باقي مرة واحدة':'تمام، باقي مرتين'
 })
 const start=performance.now()
 draw()
 loop(t=>{
- pos=50-48*Math.cos((t-start)*.00135)
+ pos=50-48*Math.cos((t-start)*(capsule ? .00185 : .00214))
  needle.style.left=pos+'%'
  lock.classList.toggle('lit',inside())
 })
@@ -74,9 +78,9 @@ moves.forEach(flip);paint();hint.textContent='أطفئ العدوى كلها. ك
 let help=btn('تلميح',()=>{fault();state.fill(false);moves.forEach(flip);paint();moves.forEach(j=>els[j].classList.add('lit'));later(1500,()=>els.forEach(e=>e.classList.remove('lit')))})
 help.style.gridColumn='1 / -1'
 }else if(mode===4){
-const icons=['▲','●','✚','★'],colors=['#ff956f','#72dbff','#75efb4','#ffdc68']
+const icons=['▲','●','✚','★','◆','☾'],colors=['#ff956f','#72dbff','#75efb4','#ffdc68','#de9dff','#ff8fa8']
 grid(4);b.classList.add('pairs')
-let prev=null,busy=true,count=0
+let prev=null,busy=true,count=0,misses=0
 function reveal(el,k){
  el.textContent=icons[k];el.style.setProperty('--ink',colors[k]);el.classList.add('shown')
 }
@@ -94,7 +98,9 @@ const cards=shuffle([...range(icons.length),...range(icons.length)]).map(k=>{
    progress()
   }else{
    busy=true
-   later(850,()=>{hide(first);hide(el);busy=false})
+   if(++misses===3){misses=0;fault()}
+   else result.textContent='محاولات غلط قبل الإنذار · '+(3-misses)
+   later(700,()=>{hide(first);hide(el);busy=false})
   }
  })
  reveal(card,k)
@@ -105,7 +111,7 @@ function preview(n){
  hint.textContent='احفظ أماكن الرموز · '+n+' ث'
  later(1000,()=>preview(n-1))
 }
-preview(3)
+preview(2)
 }else if(mode===5){
 hint.textContent='اضغط باستمرار لزيادة الضغط وسيب لخفضه. اجمع ٧ ثواني داخل النطاق.'
 b.innerHTML='<div class="track"><i style="left:38%;width:24%"></i><span></span></div><progress max="7" value="0"></progress>'

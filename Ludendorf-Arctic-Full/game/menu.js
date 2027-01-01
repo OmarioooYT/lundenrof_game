@@ -15,13 +15,13 @@ const Foyer=(()=>{
  }
  function mix(){
   if(finished)return
-  level(theme,.49*volume)
+  level(theme,$('storyFilm').open?0:.49*volume)
   if(!menuMusic||document.hidden)theme.pause()
   else if(unlocked&&theme.paused)theme.play().catch(()=>{unlocked=false;indicator()})
   indicator()
  }
  function wake(e){
-  if(finished||e.target.closest?.('#soundSwitch')||!menuMusic||unlocked&&!theme.paused)return
+  if(finished||$('storyFilm').open||e.target.closest?.('#soundSwitch')||!menuMusic||unlocked&&!theme.paused)return
   unlockAudio();unlocked=true;mix()
  }
  for(const event of ['pointerdown','keydown','click'])addEventListener(event,wake,{capture:true,signal})
@@ -44,7 +44,7 @@ const Foyer=(()=>{
  function float(t){
   if(finished)return
   raf=requestAnimationFrame(float)
-  if(t-last<32||panel.open||turnPhone.open)return
+  if(t-last<32||panel.open||turnPhone.open||$('storyFilm').open)return
   const dt=Math.min(.08,(t-last)/1000);last=t
   x+=(dx-x)*.1;y+=(dy-y)*.1
   art.style.transform='translate3d('+x+'px,'+y+'px,0)'

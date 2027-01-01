@@ -155,9 +155,68 @@ const Frights=(()=>{
    }
   }
  }
+ // Three camera-space specimens. They have no physics or network state.
+ function maw(root){
+  const jaws=[]
+  ball(root,0x090107,0,0,-.175,.36,.4,.105)
+  for(let row=0;row<2;row++){
+   const ring=group(root,0,0,.06-row*.07);jaws.push(ring)
+   const r=.264-.087*row
+   const gums=tint(new T.TorusGeometry(r,.046,10,54),0x84182c)
+   mesh(ring,gums,0,0,0)
+   for(let i=0;i<31;i++){
+    const tooth=group(ring);tooth.rotation.z=i*6.283/31
+    bone(tooth,i%4?0xe2d5b6:0x986852,[0,r,.02],[(i%3-1)*.021,r-.062-Math.random()*.059,.077],.019,.001)
+    if(!row)ball(tooth,0x4c1425,.015,r+.051,-.03,.038,.082,.044)
+   }
+  }
+  return (a,l,r,s)=>{
+   root.position.set(s*(1-l)*.18,0,-.49-(1-l)*.46-r)
+   root.rotation.z=s*a*1.6
+   jaws.forEach((j,i)=>{j.rotation.z=(i?-1:1)*a*2;j.scale.y=1+.11*Math.cos(a*21+i)})
+  }
+ }
+ function veil(root){
+  const face=group(root)
+  ball(face,0xabb5ad,0,0,0,.156,.218,.118)
+  ball(face,0x16050c,0,-.104,.098,.054,.073,.023)
+  for(const s of [-1,1]){
+   ball(face,0x030406,s*.065,.033,.101,.05,.037,.021)
+   ball(face,0xffefd1,s*.065,.033,.123,.009)
+   for(let j=0;j<4;j++)arc(face,0x420619,[[s*(.04+j*.013),.023,.117],[s*(.043+j*.013),-.02,.112],[s*(.052+j*.012),-.081,.095]],.003)
+  }
+  ball(face,0x11131c,0,.16,-.029,.18,.128,.141)
+  const locks=[]
+  for(let i=0;i<35;i++){
+   const s=i%2?1:-1,x=s*(.103+Math.random()*.094)
+   const lock=group(face,x,.194,0);locks.push(lock)
+   arc(lock,i%3?0x080a10:0x28212b,[[-x*.65,.032,.052],[0,-.113,.097],[s*.022,-.29,.067],[0,-.52,.119],[-s*.067,-.77,.034]],.008+Math.random()*.012)
+  }
+  return (a,l,r,s)=>{
+   root.position.set(s*.11*(1-l),.55*(1-l)+r,-.428-.36*(1-l))
+   root.rotation.z=Math.PI+s*(.24+Math.cos(18*a)*.052)
+   face.rotation.y=.24*s*Math.sin(a*14)
+   locks.forEach((h,i)=>h.rotation.z=.115*Math.sin(a*13+i*.4))
+  }
+ }
+ function warden(root){
+  const figure=subject({},true)
+  figure.traverse(o=>{
+   if(!o.isMesh||!o.material.isMeshStandardMaterial)return
+   o.material.emissive.copy(o.material.color).multiplyScalar(.18)
+  })
+  figure.position.y=-1.88;root.add(figure)
+  return (a,l,r,s)=>{
+   root.position.set(s*(1-l)*.52,-r,-.55-.7*(1-l)-.6*r)
+   figure.head.rotation.z=s*(.52-.48*l+.07*Math.sin(a*31))
+   figure.limbs[1].rotation.x=-1.24*l
+   figure.limbs[3].rotation.x=-1.48*l
+  }
+ }
+
  function init(){
   paint=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false})
-  for(const [kind,create] of Object.entries({spider,eye,claws,swarm})){
+  for(const [kind,create] of Object.entries({spider,eye,claws,swarm,maw,veil,warden})){
    const root=group(cam);root.visible=false
    parts[kind]={root,move:create(root)}
   }

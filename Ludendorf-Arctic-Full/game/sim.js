@@ -26,8 +26,9 @@ const map=plan.map(row=>row.join(''))
 const requires=[[],[0],[0],[0],[0],[2],[1],[3],[4],[5,6,7,8],[9],[]]
 // Solo has a generator, one rotating assignment, two keycards and the override.
 // Online rooms always use the original ten-station dependency graph.
-function soloGame(){
+function soloGame(pressure=0){
  const g=game()
+ g.pressure=pressure
  g.route=[0,1+Math.floor(Math.random()*6),7,8,9]
  return g
 }
@@ -76,10 +77,16 @@ if(dist(a,b)<18&&sight(a,b,.39))return b
 let f=flow(b),k=key(a)
 for(let i=0;i<5&&f[k]>0;i++){let n=k+dirs.find(d=>f[k+d]===f[k]-1);if(!sight(a,cell(n),.39))break;k=n}
 return f[k]===0?b:cell(k)}
+// A survivor escape moves the next round up four steps. Four losses undo that
+// change. Pressure stays fixed throughout a round and never decides the outcome.
+function nextPressure(value,escaped){
+ return Math.max(-1,Math.min(1,Math.round((value+(escaped ? .4 : -.1))*100)/100))
+}
+function emergency(g){return g.t>=600||g.done>=(g.route?4:8)}
 function game(){
 let order=[1,7,4,0,3,9,5,8,2,6]
 for(let [a,b] of [[0,1],[2,5],[3,7],[4,8]])if(Math.random()<.5)[order[a],order[b]]=[order[b],order[a]]
-return {t:0,run:false,players:{},guards:[],finished:[],done:0,order,last:'',host:'',noise:0}}
+return {pressure:0,t:0,run:false,players:{},guards:[],finished:[],done:0,order,last:'',host:'',noise:0}}
 function join(g,id,a){let slot=0;while(Object.values(g.players).some(p=>p.slot===slot))slot++
 g.players[id]={id,...capsules[slot],yaw:0,lock:0,name:String(a.name||'Subject').slice(0,12),num:String(a.num).replace(/\D/g,'').slice(0,3),hair:+a.hair||0,face:+a.face||0,color:+a.color||0,state:'free',safe:0,hits:0};if(!g.host)g.host=id}
 function needsPartner(g,id){
@@ -93,7 +100,7 @@ if(!g.run)return
 if(g.t>=900||g.t<OPEN||p.state!=='free')return
 if(a.type==="grab"){Dynamics.grab(g,p,a);return}
 if(a.type==='move'&&[a.x,a.z,a.yaw].every(Number.isFinite)&&dist(p,a)<2.2&&canWalk(g,p,a.x,a.z))Object.assign(p,{x:a.x,z:a.z,yaw:a.yaw,pitch:Number.isFinite(a.pitch)?a.pitch:0,running:!!a.running})
-if(a.type==='fault'&&g.noise<g.t){g.noise=g.t+7;g.t+=6;investigate(g,p,40,6)}
+if(a.type==='fault'&&g.noise<g.t){g.noise=g.t+7;g.t+=6;investigate(g,p,56+8*g.pressure,10)}
 if(a.type!=='use')return
 if(a.i===JAIL){
  const c=prisoners(g).find(q=>q.who===a.who&&q.lock===a.lock)
@@ -124,13 +131,13 @@ function investigate(g,point,range,duration){
 }
 function assignGuards(g,free,danger){
  const targets=new Map(),claimed=new Set(),candidates=[]
- const players=free.filter(p=>p.connected!==false&&p.safe<=g.t)
+ const players=free.filter(p=>p.state==='free'&&p.connected!==false&&p.safe<=g.t)
  for(const a of g.guards){
   a.chase=false
   if(a.recoverUntil>g.t){pursuits.delete(a);continue}
   const last=pursuits.get(a)
   for(const p of players){
-   const d=dist(a,p),seen=(d<(danger?20:16)&&sight(a,p))||d<(p.running?12:2)
+   const d=dist(a,p),seen=(d<(danger?24:19)+2*g.pressure&&sight(a,p))||d<(p.running?14:2)
    const current=last===p.id
    if(seen||current&&a.until>g.t)candidates.push({a,p,seen,d,priority:current?0:1})
   }
@@ -141,7 +148,7 @@ function assignGuards(g,free,danger){
   // A tightly grouped team should not draw several running guards into one spot.
   if([...claimed].some(q=>dist(p,q)<4.5))continue
   claimed.add(p);targets.set(a,seen?p:null);pursuits.set(a,p.id)
-  if(seen){a.memory={x:p.x,z:p.z};a.until=g.t+(danger?3:2);a.chase=true}
+  if(seen){a.memory={x:p.x,z:p.z};a.until=g.t+(danger?4:3);a.chase=true}
  }
  for(const a of g.guards){
   if(targets.has(a))continue
@@ -155,10 +162,21 @@ if(!g.run||g.end)return
 if(!g.rigid)Dynamics.setup(g,Lab);g.t+=dt;Dynamics.tick(g,dt)
 let ps=Object.values(g.players),free=ps.filter(p=>p.state==='free'&&p.id!==immuneId)
 if(g.t>=900||!free.length){g.end=true;return}
-let danger=g.t>=600||g.done>=8
-let count=g.t<38?0:danger?7:g.t>=300?5:3
-while(g.guards.length<count){let i=g.guards.length,s=sites[[0,1,2,4,3,5,7,8,9,10,6][i]]
-g.guards.push({x:s.cx+3,z:s.cz+3,route:i*3,recoverUntil:0,until:0})}
+// Split long frames so guard speed doesn't depend on the device's frame rate.
+const steps=Math.max(1,Math.ceil(Math.min(.25,dt)*32))
+for(let i=0;i<steps;i++)patrol(g,Math.min(.25,dt)/steps,ps,free)
+}
+function patrol(g,dt,ps,free){
+const danger=emergency(g),level=g.pressure
+const reinforced=g.t>=300||g.done>=(g.route?2:4)+(level<=-.45?1:0)
+const count=g.t<32-level*6?0:(danger?7:reinforced?5:3)+(ps.length>=5?1:0)+(level<=-.45?-1:level>=.55?1:0)
+while(g.guards.length<count){
+ const i=g.guards.length
+ const s=[0,1,2,4,3,5,7,8,9,10,6].map(j=>sites[j]).find(q=>
+  !g.guards.some(a=>a.post===q.i||dist(a,q)<10)&&!ps.some(p=>dist(p,q)<24))
+ if(!s)break
+ g.guards.push({x:s.cx+3,z:s.cz+3,route:i*3,post:s.i,recoverUntil:0,until:0})
+}
 const targets=assignGuards(g,free,danger)
 for(let a of g.guards){
 if(a.recoverUntil>g.t)continue
@@ -173,12 +191,13 @@ a.until=0;a.chase=false;pursuits.delete(a);a.recoverUntil=g.t+18;continue}
 let b=p||(a.until>g.t?a.memory:sites[(a.route*7+1)%11])
 if(dist(a,b)<(b.en?2.75:.65)){a.route++;a.until=0;pursuits.delete(a);continue}
 let v=next(a,b);a.yaw=Math.atan2(v.x-a.x,v.z-a.z)
-let l=Math.min(.25,dt*(p?(danger?3.25:2.8):a.until>g.t?2.25:1.8))
+const speed=p?(danger?6.4:5.3)+level*1.1:a.until>g.t?4+level*.7:2.45+level*.5
+let l=Math.min(.25,dt*speed)
 if(!targets.has(a)&&[...targets.values()].some(q=>q&&dist(q,a)<8&&
  (q.x-a.x)*Math.sin(a.yaw)+(q.z-a.z)*Math.cos(a.yaw)>0))continue
 a.x+=Math.sin(a.yaw)*l;a.z+=Math.cos(a.yaw)*l
 }}
-return {WALK,SPRINT,soloGame,investigate,needsPartner,capsules,prisoners,inReach,canWalk,pods,OPEN,active,choices,target,next,map,sites,dist,wall,clear,sight,game,join,act,tick,flow,key,W,H,EXIT,JAIL}
+return {WALK,SPRINT,emergency,nextPressure,soloGame,investigate,needsPartner,capsules,prisoners,inReach,canWalk,pods,OPEN,active,choices,target,next,map,sites,dist,wall,clear,sight,game,join,act,tick,flow,key,W,H,EXIT,JAIL}
 })();if(typeof module!=='undefined')module.exports=Lab
 
 
